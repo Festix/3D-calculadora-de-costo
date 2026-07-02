@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS = {
     laborRate: 4500.00,         // Pesos per hour (prep)
     postLaborRate: 5000.00,     // Pesos per hour (post-processing)
     failMargin: 10,            // % default fail rate
-    profitMargin: 50           // % default profit markup
+    profitMargin: 200          // % default profit markup
 };
 
 // ==========================================================================
@@ -60,26 +60,94 @@ function formatWeight(val) {
     return Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(val);
 }
 
+function toNumber(value, fallback = 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function cloneDefaultFilaments() {
+    return DEFAULT_FILAMENTS.map(fil => ({ ...fil }));
+}
+
+function cloneDefaultPrinters() {
+    return DEFAULT_PRINTERS.map(prn => ({ ...prn }));
+}
+
+function cloneDefaultSettings() {
+    return { ...DEFAULT_SETTINGS };
+}
+
+function normalizeFilament(filament, index) {
+    if (!filament || typeof filament !== 'object') return null;
+
+    const id = typeof filament.id === 'string' && filament.id.trim() ? filament.id.trim() : `fil-${Date.now()}-${index}`;
+    const name = typeof filament.name === 'string' && filament.name.trim() ? filament.name.trim() : `Filamento ${index + 1}`;
+    const type = typeof filament.type === 'string' && filament.type.trim() ? filament.type.trim() : 'Otro';
+
+    return {
+        id,
+        name,
+        type,
+        weight: Math.max(1, toNumber(filament.weight, 1000)),
+        price: Math.max(0, toNumber(filament.price, 0))
+    };
+}
+
+function normalizePrinter(printer, index) {
+    if (!printer || typeof printer !== 'object') return null;
+
+    const id = typeof printer.id === 'string' && printer.id.trim() ? printer.id.trim() : `prn-${Date.now()}-${index}`;
+    const name = typeof printer.name === 'string' && printer.name.trim() ? printer.name.trim() : `Impresora ${index + 1}`;
+
+    return {
+        id,
+        name,
+        power: Math.max(1, toNumber(printer.power, 350)),
+        cost: Math.max(0, toNumber(printer.cost, 0)),
+        lifetime: Math.max(1, toNumber(printer.lifetime, 2000)),
+        overrideDepr: Boolean(printer.overrideDepr),
+        overrideDeprVal: Math.max(0, toNumber(printer.overrideDeprVal, 0))
+    };
+}
+
+function normalizeSettings(settings) {
+    const source = settings && typeof settings === 'object' ? settings : {};
+
+    return {
+        electricityCost: Math.max(0, toNumber(source.electricityCost, DEFAULT_SETTINGS.electricityCost)),
+        laborRate: Math.max(0, toNumber(source.laborRate, DEFAULT_SETTINGS.laborRate)),
+        postLaborRate: Math.max(0, toNumber(source.postLaborRate, DEFAULT_SETTINGS.postLaborRate)),
+        failMargin: Math.max(0, toNumber(source.failMargin, DEFAULT_SETTINGS.failMargin)),
+        profitMargin: Math.max(0, toNumber(source.profitMargin, DEFAULT_SETTINGS.profitMargin))
+    };
+}
+
+function normalizeState(rawState) {
+    const source = rawState && typeof rawState === 'object' ? rawState : {};
+    const filaments = Array.isArray(source.filaments) ? source.filaments.map(normalizeFilament).filter(Boolean) : [];
+    const printers = Array.isArray(source.printers) ? source.printers.map(normalizePrinter).filter(Boolean) : [];
+
+    return {
+        filaments: filaments.length > 0 ? filaments : cloneDefaultFilaments(),
+        printers: printers.length > 0 ? printers : cloneDefaultPrinters(),
+        settings: normalizeSettings(source.settings)
+    };
+}
+
 /**
  * Loads state from localStorage, or seeds default data if empty.
  */
 function loadState() {
     try {
         const rawState = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (rawState) {
-            const parsed = JSON.parse(rawState);
-            // Ensure all keys exist
-            state.filaments = parsed.filaments || [];
-            state.printers = parsed.printers || [];
-            state.settings = parsed.settings || {};
-            
-            // Seed if empty
-            if (state.filaments.length === 0 && state.printers.length === 0) {
-                seedDatabase();
-            }
-        } else {
+        if (!rawState) {
             seedDatabase();
+            return;
         }
+
+        const parsed = JSON.parse(rawState);
+        state = normalizeState(parsed);
+        saveState();
     } catch (e) {
         console.error('Error loading localStorage state. Seeding defaults.', e);
         seedDatabase();
@@ -102,9 +170,11 @@ function saveState() {
  * Seeds localStorage with default values.
  */
 function seedDatabase() {
-    state.filaments = [...DEFAULT_FILAMENTS];
-    state.printers = [...DEFAULT_PRINTERS];
-    state.settings = { ...DEFAULT_SETTINGS };
+    state = {
+        filaments: cloneDefaultFilaments(),
+        printers: cloneDefaultPrinters(),
+        settings: cloneDefaultSettings()
+    };
     saveState();
 }
 
@@ -125,6 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFilamentsList();
     renderPrintersList();
     populateSettingsForm();
+    syncCalculatorMarginControls();
     
     // Initial run of calculations
     calculateCosts();
@@ -218,7 +289,10 @@ function initCalculatorForm() {
     // Event listeners for real-time calculations on all input changes
     const inputs = form.querySelectorAll('input, select');
     inputs.forEach(input => {
-        input.addEventListener('input', calculateCosts);
+        input.addEventListener('input', (e) => {
+            normalizeDecimalInput(e.target);
+            calculateCosts();
+        });
         input.addEventListener('change', calculateCosts);
     });
     
@@ -228,12 +302,7 @@ function initCalculatorForm() {
         overrideValGroup.style.display = 'none';
         
         // Reset slider text indicators
-        failVal.textContent = state.settings.failMargin || DEFAULT_SETTINGS.failMargin;
-        profitVal.textContent = state.settings.profitMargin || DEFAULT_SETTINGS.profitMargin;
-        
-        // Re-set sliders to settings default values
-        failRange.value = state.settings.failMargin || DEFAULT_SETTINGS.failMargin;
-        profitRange.value = state.settings.profitMargin || DEFAULT_SETTINGS.profitMargin;
+        syncCalculatorMarginControls();
         
         calculateCosts();
     });
@@ -317,6 +386,7 @@ function calculateCosts() {
     
     // If no profiles exist, cancel calculations
     if (!filament || !printer) {
+        lastCalculatedData = null;
         updateResultsDOM({
             filamentCost: 0,
             printerDeprCost: 0,
@@ -331,6 +401,7 @@ function calculateCosts() {
             profitPerUnit: 0,
             bedsNeeded: 1
         });
+        updateCalculatorFieldStates();
         return;
     }
     
@@ -373,9 +444,9 @@ function calculateCosts() {
     // Margins
     const failCost = subtotal * (failMarginPct / 100);
     const profitMarkup = (subtotal + failCost) * (profitMarginPct / 100);
-    
-    // Suggested Retail Price (Sum of rounded values to avoid rounding mismatches in UI/PDF)
-    const totalPrice = Math.round(subtotal) + Math.round(failCost) + Math.round(profitMarkup);
+
+    // Suggested Retail Price (round once at the end to preserve pricing semantics)
+    const totalPrice = Math.round(subtotal + failCost + profitMarkup);
     const unitPrice = totalPrice / qtyVal;
     const profitPerUnit = profitMarkup / qtyVal;
     
@@ -413,6 +484,7 @@ function calculateCosts() {
     };
     
     updateResultsDOM(lastCalculatedData);
+    updateCalculatorFieldStates();
 }
 
 /**
@@ -436,7 +508,7 @@ function updateResultsDOM(data) {
     document.getElementById('res-cost-electricity').textContent = formatCurrency(data.electricityCost);
     document.getElementById('res-cost-labor').textContent = formatCurrency(data.laborCost);
     document.getElementById('res-cost-post').textContent = formatCurrency(data.postProcessCost);
-    
+
     // Progress Bars: Calculate ratio against subtotal (capped at 100% or 0 if subtotal is 0)
     const sub = data.subtotal || 1; // avoid divide by zero
     const pctFilament = (data.filamentCost / sub) * 100;
@@ -444,6 +516,12 @@ function updateResultsDOM(data) {
     const pctElectricity = (data.electricityCost / sub) * 100;
     const pctLabor = (data.laborCost / sub) * 100;
     const pctPost = (data.postProcessCost / sub) * 100;
+
+    document.getElementById('res-pct-filament').textContent = `${Math.round(pctFilament || 0)}%`;
+    document.getElementById('res-pct-printer').textContent = `${Math.round(pctPrinter || 0)}%`;
+    document.getElementById('res-pct-electricity').textContent = `${Math.round(pctElectricity || 0)}%`;
+    document.getElementById('res-pct-labor').textContent = `${Math.round(pctLabor || 0)}%`;
+    document.getElementById('res-pct-post').textContent = `${Math.round(pctPost || 0)}%`;
     
     document.getElementById('bar-filament').style.width = `${data.subtotal > 0 ? pctFilament : 0}%`;
     document.getElementById('bar-printer').style.width = `${data.subtotal > 0 ? pctPrinter : 0}%`;
@@ -742,6 +820,38 @@ function populateSettingsForm() {
     document.getElementById('set-margin-profit').value = state.settings.profitMargin;
 }
 
+function syncCalculatorMarginControls() {
+    const failMargin = state.settings.failMargin ?? DEFAULT_SETTINGS.failMargin;
+    const profitMargin = state.settings.profitMargin ?? DEFAULT_SETTINGS.profitMargin;
+
+    document.getElementById('calc-margin-fail').value = failMargin;
+    document.getElementById('val-margin-fail').textContent = failMargin;
+    document.getElementById('calc-margin-profit').value = profitMargin;
+    document.getElementById('val-margin-profit').textContent = profitMargin;
+}
+
+function updateCalculatorFieldStates() {
+    const form = document.getElementById('calc-form');
+    const groups = form.querySelectorAll('.form-group[data-help]');
+
+    groups.forEach(group => {
+        const controls = group.querySelectorAll('input, select, textarea');
+        const hasInvalidRequired = Array.from(controls).some(control => {
+            if (control.disabled || control.type === 'hidden' || !control.required) return false;
+            return !control.checkValidity();
+        });
+
+        group.classList.toggle('is-missing', hasInvalidRequired);
+    });
+}
+
+function normalizeDecimalInput(target) {
+    if (!target || target.type !== 'number') return;
+    if (typeof target.value === 'string' && target.value.includes(',')) {
+        target.value = target.value.replace(',', '.');
+    }
+}
+
 function initSettingsForm() {
     const form = document.getElementById('settings-form');
     const resetDbBtn = document.getElementById('btn-reset-db');
@@ -758,10 +868,7 @@ function initSettingsForm() {
         saveState();
         
         // Update quick sliders in calculator form as well
-        document.getElementById('calc-margin-fail').value = state.settings.failMargin;
-        document.getElementById('val-margin-fail').textContent = state.settings.failMargin;
-        document.getElementById('calc-margin-profit').value = state.settings.profitMargin;
-        document.getElementById('val-margin-profit').textContent = state.settings.profitMargin;
+        syncCalculatorMarginControls();
         
         alert('Ajustes guardados correctamente.');
         calculateCosts();
@@ -777,10 +884,7 @@ function initSettingsForm() {
             populateSettingsForm();
             
             // Sync quick sliders in calc
-            document.getElementById('calc-margin-fail').value = state.settings.failMargin;
-            document.getElementById('val-margin-fail').textContent = state.settings.failMargin;
-            document.getElementById('calc-margin-profit').value = state.settings.profitMargin;
-            document.getElementById('val-margin-profit').textContent = state.settings.profitMargin;
+            syncCalculatorMarginControls();
             
             alert('Base de datos restablecida correctamente.');
             calculateCosts();

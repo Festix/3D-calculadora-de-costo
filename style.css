@@ -136,7 +136,9 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 24px 0;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 20px 0 18px;
     border-bottom: 1px solid var(--card-border);
     margin-bottom: 32px;
 }
@@ -156,7 +158,7 @@ body {
 }
 
 .logo-area h1 {
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 800;
     background: var(--primary-gradient);
     -webkit-background-clip: text;
@@ -166,27 +168,34 @@ body {
 
 .nav-tabs {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    flex: 1 1 520px;
+    max-width: 680px;
     background: var(--btn-secondary-bg);
     border: 1px solid var(--card-border);
-    padding: 6px;
-    border-radius: 50px;
-    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    gap: 3px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 
 .tab-btn {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     background: transparent;
     border: none;
     color: var(--text-muted);
-    padding: 8px 16px;
+    padding: 8px 14px;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     border-radius: 50px;
     cursor: pointer;
     transition: all var(--transition-fast);
+    white-space: nowrap;
 }
 
 .tab-btn:hover {
@@ -200,8 +209,8 @@ body {
 }
 
 .tab-icon {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     fill: currentColor;
 }
 
@@ -376,6 +385,22 @@ html[data-theme="light"] .moon-icon { display: block; fill: currentColor; }
     .grid-calculator {
         grid-template-columns: 1fr;
     }
+
+    .nav-tabs {
+        order: 3;
+        flex: 1 1 100%;
+        max-width: none;
+        justify-content: space-between;
+    }
+
+    .tab-btn {
+        flex: 1 1 calc(50% - 3px);
+        justify-content: center;
+    }
+
+    .cost-subtotals {
+        grid-template-columns: 1fr;
+    }
 }
 
 .section-title {
@@ -400,6 +425,50 @@ html[data-theme="light"] .moon-icon { display: block; fill: currentColor; }
 /* Forms general */
 .form-group {
     margin-bottom: 20px;
+}
+
+.form-group[data-help] {
+    position: relative;
+}
+
+.form-group[data-help]::after {
+    content: attr(data-help);
+    position: absolute;
+    left: 0;
+    top: calc(100% + 8px);
+    width: min(320px, 100%);
+    padding: 11px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(99, 102, 241, 0.28);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.94) 100%);
+    color: var(--text-main);
+    font-size: 12px;
+    line-height: 1.4;
+    box-shadow: 0 14px 32px rgba(2, 6, 23, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    transition: opacity var(--transition-fast), transform var(--transition-fast), border-color var(--transition-fast);
+    pointer-events: none;
+    z-index: 20;
+}
+
+.form-group[data-help]:hover::after {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    border-color: rgba(99, 102, 241, 0.45);
+}
+
+.form-group.is-missing input[type="text"],
+.form-group.is-missing input[type="number"],
+.form-group.is-missing select {
+    border-color: var(--danger) !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+}
+
+.form-group.is-missing label {
+    color: var(--danger);
 }
 
 .form-group label {
@@ -662,7 +731,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .results-panel {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 18px;
 }
 
 .total-card {
@@ -671,6 +740,39 @@ input[type="range"]::-webkit-slider-thumb:hover {
     border: 1px solid rgba(139, 92, 246, 0.3) !important;
     position: relative;
     overflow: hidden;
+    padding: 22px 24px;
+}
+
+.quick-adjust-card {
+    padding: 18px 20px;
+}
+
+.quick-adjust-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.quick-adjust-header .section-title {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    font-size: 18px;
+}
+
+.quick-adjust-header .section-title::after {
+    display: none;
+}
+
+.quick-adjust-hint {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.quick-adjust-grid {
+    gap: 14px;
 }
 
 .total-card::before {
@@ -696,7 +798,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .total-value {
-    font-size: 48px;
+    font-size: 44px;
     font-weight: 900;
     letter-spacing: -1px;
     background: var(--primary-gradient);
@@ -710,7 +812,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 16px;
+    gap: 10px 16px;
+    flex-wrap: wrap;
     font-size: 13px;
     color: var(--text-muted);
     margin-bottom: 14px;
@@ -721,9 +824,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .cost-subtotals {
-    display: flex;
-    justify-content: center;
-    gap: 24px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
     font-size: 13px;
     color: var(--text-muted);
     border-top: 1px solid var(--card-border);
@@ -742,24 +845,45 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .breakdown-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
 }
 
 .breakdown-item {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+    border: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .item-header {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     font-size: 14px;
     font-weight: 600;
+    gap: 12px;
 }
 
 .item-name {
     color: var(--text-muted);
+}
+
+.item-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.item-pct {
+    min-width: 40px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--primary);
 }
 
 .item-val {
@@ -770,8 +894,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 /* Progress bars styling */
 .progress-bar-bg {
     width: 100%;
-    height: 8px;
-    background: rgba(255, 255, 255, 0.05);
+    height: 9px;
+    background: rgba(255, 255, 255, 0.06);
     border-radius: 4px;
     overflow: hidden;
 }
@@ -993,7 +1117,44 @@ html[data-theme="light"] .progress-bar-bg {
     margin-top: auto;
 }
 
-/* ==========================================================================
+@media (max-width: 720px) {
+    .app-header {
+        align-items: stretch;
+    }
+
+    .logo-area,
+    .theme-toggle-area {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .nav-tabs {
+        padding: 4px;
+    }
+
+    .tab-btn {
+        padding: 8px 10px;
+    }
+
+    .tab-btn span {
+        display: none;
+    }
+
+    .total-card {
+        text-align: left;
+    }
+
+    .total-sub-metrics {
+        justify-content: flex-start;
+    }
+
+    .quick-adjust-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* ========================================================================== 
    PDF DOCUMENT SPECIFIC STYLES (Print layout container)
    ========================================================================== */
 .invoice-container {

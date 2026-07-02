@@ -62,10 +62,10 @@
                 <div class="grid-calculator">
                     <!-- Form Panel -->
                     <section class="card glass form-panel">
-                        <h2 class="section-title">Parámetros del Proyecto</h2>
+                            <h2 class="section-title">Datos para el Cálculo</h2>
                         <form id="calc-form">
                             <!-- Filamento -->
-                            <div class="form-group">
+                            <div class="form-group" data-help="Elige el material cuyo precio y peso de carrete se usarán en el cálculo.">
                                 <label for="calc-filament">Material / Filamento</label>
                                 <div class="select-with-btn">
                                     <select id="calc-filament" required>
@@ -78,7 +78,7 @@
                             </div>
                             
                             <!-- Peso -->
-                            <div class="form-group">
+                            <div class="form-group" data-help="Peso estimado de una sola pieza terminada, expresado en gramos.">
                                 <label for="calc-weight">Peso Estimado de la Pieza (gramos)</label>
                                 <div class="input-unit">
                                     <input type="number" id="calc-weight" min="0" step="0.1" placeholder="Ej. 150" required>
@@ -87,7 +87,7 @@
                             </div>
 
                             <!-- Impresora -->
-                            <div class="form-group">
+                            <div class="form-group" data-help="Selecciona la impresora para aplicar su consumo eléctrico y depreciación.">
                                 <label for="calc-printer">Impresora 3D</label>
                                 <div class="select-with-btn">
                                     <select id="calc-printer" required>
@@ -101,16 +101,16 @@
 
                             <!-- Producción en Lote -->
                             <div class="form-section-divider">Producción en Lote</div>
-                            <div class="form-group">
+                            <div class="form-group" data-help="Cantidad total de piezas que vas a fabricar en este lote.">
                                 <label for="calc-qty">Cantidad Total de Piezas</label>
                                 <input type="number" id="calc-qty" min="1" value="1" required>
                             </div>
                             <div class="grid-2-col">
-                                <div class="form-group">
+                                <div class="form-group" data-help="Cuántas piezas se imprimen juntas en cada cama o tanda.">
                                     <label for="calc-pieces-bed">Piezas por Cama / Lote</label>
                                     <input type="number" id="calc-pieces-bed" min="1" value="1" required>
                                 </div>
-                                <div class="form-group">
+                                <div class="form-group" data-help="Material extra por cama: purgas, soportes, falda o limpieza.">
                                     <label for="calc-waste-bed">Desperdicio por Cama</label>
                                     <div class="input-unit">
                                         <input type="number" id="calc-waste-bed" min="0" value="0" required>
@@ -118,7 +118,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" data-help="Indica si el tiempo ingresado corresponde a una pieza individual o a una cama completa.">
                                 <label for="calc-time-mode">El tiempo de impresión ingresado es:</label>
                                 <select id="calc-time-mode">
                                     <option value="piece">Por Pieza Individual</option>
@@ -127,7 +127,7 @@
                             </div>
 
                             <!-- Tiempo de Impresión -->
-                            <div class="form-group">
+                            <div class="form-group" data-help="Tiempo estimado de impresión que usarás para el cálculo.">
                                 <label>Tiempo Estimado de Impresión</label>
                                 <div class="time-inputs">
                                     <div class="input-unit">
@@ -142,10 +142,10 @@
                             </div>
 
                             <!-- Preparación y Diseño -->
-                            <div class="form-group">
+                            <div class="form-group" data-help="Horas de preparación, diseño y laminado del proyecto.">
                                 <label for="calc-prep-time">Preparación y Slicing (horas)</label>
                                 <div class="input-unit">
-                                    <input type="number" id="calc-prep-time" min="0" step="0.25" placeholder="Ej. 0.5" required>
+                                    <input type="number" id="calc-prep-time" min="0" step="0.1" placeholder="Ej. 0,1" required>
                                     <span class="unit">h</span>
                                 </div>
                             </div>
@@ -153,14 +153,14 @@
                             <!-- Post Procesado -->
                             <div class="form-section-divider">Post-procesamiento</div>
                             <div class="grid-2-col">
-                                <div class="form-group">
-                                    <label for="calc-post-time">Tiempo de Post-procesado</label>
-                                    <div class="input-unit">
-                                        <input type="number" id="calc-post-time" min="0" step="0.25" placeholder="Ej. 1.5">
-                                        <span class="unit">h</span>
-                                    </div>
+                            <div class="form-group" data-help="Horas estimadas de lijado, limpieza, pintado o ensamble.">
+                                <label for="calc-post-time">Tiempo de Post-procesado</label>
+                                <div class="input-unit">
+                                    <input type="number" id="calc-post-time" min="0" step="0.1" placeholder="Ej. 1,5">
+                                    <span class="unit">h</span>
                                 </div>
-                                <div class="form-group">
+                            </div>
+                                <div class="form-group" data-help="Costo fijo adicional del post-procesado para todo el lote.">
                                     <label for="calc-post-fixed">Costo Fijo Adicional</label>
                                     <div class="input-unit">
                                         <span class="currency-symbol">$</span>
@@ -169,71 +169,70 @@
                                 </div>
                             </div>
 
-                            <!-- Márgenes y Descuentos Accordion -->
-                            <details class="accordion-details">
-                                <summary class="accordion-summary">
-                                    <span>Ajustes Rápidos de Márgenes</span>
-                                    <svg viewBox="0 0 24 24" class="arrow-icon"><path d="M7 10l5 5 5-5z"/></svg>
-                                </summary>
-                                <div class="accordion-content">
-                                    <div class="form-group">
-                                        <label for="calc-margin-fail">Margen de Error / Falla (%)</label>
-                                        <input type="range" id="calc-margin-fail" min="0" max="50" step="1" value="10">
-                                        <div class="range-value"><span id="val-margin-fail">10</span>%</div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="calc-margin-profit">Margen de Ganancia (%)</label>
-                                        <input type="range" id="calc-margin-profit" min="0" max="300" step="5" value="50">
-                                        <div class="range-value"><span id="val-margin-profit">50</span>%</div>
-                                    </div>
-                                    
-                                    <!-- Printer Depreciation Custom Override -->
-                                    <div class="form-group checkbox-group">
-                                        <label class="checkbox-container">
-                                            <input type="checkbox" id="calc-override-depr">
-                                            <span class="checkmark"></span>
-                                            Sobrescribir costo de desgaste por hora
-                                        </label>
-                                    </div>
-                                    <div class="form-group" id="calc-override-value-group" style="display:none;">
-                                        <label for="calc-override-depr-val">Costo desgaste personalizado ($ / hora)</label>
-                                        <div class="input-unit">
-                                            <span class="currency-symbol">$</span>
-                                            <input type="number" id="calc-override-depr-val" min="0" step="1" value="0">
-                                        </div>
-                                    </div>
-                                </div>
-                            </details>
                         </form>
                     </section>
 
                     <!-- Results Panel -->
                     <section class="results-panel">
-                        <div class="card glass total-card">
-                            <h3 class="total-label">Precio de Venta Final (lote completo)</h3>
-                            <div class="total-value" id="res-total">$0.00</div>
-                            <div class="total-sub-metrics">
-                                <span>Precio por pieza: <strong id="res-unit-price" style="color: var(--accent-emerald); font-size: 16px;">$ 0</strong></span>
+                            <div class="card glass total-card">
+                                <h3 class="total-label">Precio de Venta Final (lote completo)</h3>
+                                <div class="total-value" id="res-total">$0.00</div>
+                                <div class="total-sub-metrics">
+                                    <span>Precio por pieza: <strong id="res-unit-price" style="color: var(--accent-emerald); font-size: 16px;">$ 0</strong></span>
                                 <span>|</span>
                                 <span>Camas necesarias: <strong id="res-beds-needed" style="color: var(--primary); font-size: 15px;">1</strong></span>
                             </div>
-                            <div class="cost-subtotals">
-                                <span>Costo de fabricación: <strong id="res-subtotal">$0.00</strong></span>
-                                <span>Margen de falla: <strong id="res-falla-cost">$0.00</strong></span>
-                                <span>Ganancia por pieza: <strong id="res-ganancia-unit" style="color: var(--accent-emerald);">$0</strong></span>
-                                <span>Ganancia del lote: <strong id="res-ganancia-cost">$0.00</strong></span>
+                                <div class="cost-subtotals">
+                                    <span>Costo de fabricación: <strong id="res-subtotal">$0.00</strong></span>
+                                    <span>Margen de falla: <strong id="res-falla-cost">$0.00</strong></span>
+                                    <span>Ganancia por pieza: <strong id="res-ganancia-unit" style="color: var(--accent-emerald);">$0</strong></span>
+                                    <span>Ganancia del lote: <strong id="res-ganancia-cost">$0.00</strong></span>
+                                </div>
                             </div>
-                        </div>
 
-                        <!-- Cost Details Cards -->
-                        <div class="card glass breakdown-card">
-                            <h3 class="section-title">Desglose Detallado</h3>
+                            <div class="card glass quick-adjust-card">
+                                <div class="quick-adjust-header">
+                                    <h3 class="section-title">Ajustes Rápidos</h3>
+                                    <span class="quick-adjust-hint">Fino al instante</span>
+                                </div>
+                                <div class="grid-2-col quick-adjust-grid">
+                                    <div class="form-group" data-help="Porcentaje extra para contemplar fallas, errores de impresión o retrabajo.">
+                                        <label for="calc-margin-fail">Margen de Error / Falla (%)</label>
+                                        <input type="range" id="calc-margin-fail" min="0" max="50" step="1" value="10">
+                                        <div class="range-value"><span id="val-margin-fail">10</span>%</div>
+                                    </div>
+                                    <div class="form-group" data-help="Porcentaje de ganancia que quieres aplicar sobre el costo total.">
+                                        <label for="calc-margin-profit">Margen de Ganancia (%)</label>
+                                        <input type="range" id="calc-margin-profit" min="0" max="300" step="5" value="200">
+                                        <div class="range-value"><span id="val-margin-profit">200</span>%</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group checkbox-group" data-help="Activa esta opción si deseas reemplazar la depreciación automática de la impresora por una tarifa manual.">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" id="calc-override-depr">
+                                    <span class="checkmark"></span>
+                                    Sobrescribir costo de desgaste por hora
+                                </label>
+                            </div>
+                            <div class="form-group" id="calc-override-value-group" style="display:none;" data-help="Escribe la tarifa manual por hora que se usará en lugar del cálculo automático.">
+                                <label for="calc-override-depr-val">Costo desgaste personalizado ($ / hora)</label>
+                                <div class="input-unit">
+                                    <span class="currency-symbol">$</span>
+                                    <input type="number" id="calc-override-depr-val" min="0" step="1" value="0">
+                                </div>
+                            </div>
+
+                            <!-- Cost Details Cards -->
+                            <div class="card glass breakdown-card">
+                                <h3 class="section-title">Desglose Detallado</h3>
                             <div class="breakdown-list">
                                 <!-- Filament -->
                                 <div class="breakdown-item">
                                     <div class="item-header">
                                         <span class="item-name">Filamento</span>
-                                        <span class="item-val" id="res-cost-filament">$0.00</span>
+                                        <span class="item-meta"><span class="item-pct" id="res-pct-filament">0%</span><span class="item-val" id="res-cost-filament">$0.00</span></span>
                                     </div>
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-filament" id="bar-filament" style="width: 0%"></div></div>
                                 </div>
@@ -242,7 +241,7 @@
                                 <div class="breakdown-item">
                                     <div class="item-header">
                                         <span class="item-name">Depreciación de Máquina</span>
-                                        <span class="item-val" id="res-cost-printer">$0.00</span>
+                                        <span class="item-meta"><span class="item-pct" id="res-pct-printer">0%</span><span class="item-val" id="res-cost-printer">$0.00</span></span>
                                     </div>
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-printer" id="bar-printer" style="width: 0%"></div></div>
                                 </div>
@@ -251,7 +250,7 @@
                                 <div class="breakdown-item">
                                     <div class="item-header">
                                         <span class="item-name">Energía Eléctrica</span>
-                                        <span class="item-val" id="res-cost-electricity">$0.00</span>
+                                        <span class="item-meta"><span class="item-pct" id="res-pct-electricity">0%</span><span class="item-val" id="res-cost-electricity">$0.00</span></span>
                                     </div>
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-electricity" id="bar-electricity" style="width: 0%"></div></div>
                                 </div>
@@ -260,7 +259,7 @@
                                 <div class="breakdown-item">
                                     <div class="item-header">
                                         <span class="item-name">Mano de Obra</span>
-                                        <span class="item-val" id="res-cost-labor">$0.00</span>
+                                        <span class="item-meta"><span class="item-pct" id="res-pct-labor">0%</span><span class="item-val" id="res-cost-labor">$0.00</span></span>
                                     </div>
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-labor" id="bar-labor" style="width: 0%"></div></div>
                                 </div>
@@ -269,7 +268,7 @@
                                 <div class="breakdown-item">
                                     <div class="item-header">
                                         <span class="item-name">Post-procesado</span>
-                                        <span class="item-val" id="res-cost-post">$0.00</span>
+                                        <span class="item-meta"><span class="item-pct" id="res-pct-post">0%</span><span class="item-val" id="res-cost-post">$0.00</span></span>
                                     </div>
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-post" id="bar-post" style="width: 0%"></div></div>
                                 </div>
