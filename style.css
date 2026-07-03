@@ -1251,6 +1251,13 @@ html[data-theme="light"] .progress-bar-bg {
     margin-top: auto;
 }
 
+.footer-version {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    opacity: 0.8;
+}
+
 @media (max-width: 720px) {
     .app-header {
         align-items: stretch;
