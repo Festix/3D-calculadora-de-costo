@@ -66,7 +66,14 @@
                 <div class="grid-calculator">
                     <!-- Form Panel -->
                     <section class="card glass form-panel">
-                            <h2 class="section-title">Datos para el Cálculo</h2>
+                            <div class="form-panel-header">
+                                <h2 class="section-title">Datos para el Cálculo</h2>
+                                <label class="checkbox-container inline-control help-toggle-chip">
+                                    <input type="checkbox" id="calc-help-toggle" checked>
+                                    <span class="checkmark"></span>
+                                    Ayuda
+                                </label>
+                            </div>
                         <form id="calc-form">
                             <div class="form-group" data-help="Nombre opcional para identificar la cotización guardada en el historial.">
                                 <label for="calc-product-name">Nombre del Producto</label>
@@ -215,28 +222,6 @@
                                         <input type="range" id="calc-margin-profit" min="0" max="300" step="5" value="200">
                                         <div class="range-value"><span id="val-margin-profit">200</span>%</div>
                                     </div>
-                                </div>
-                                <div class="help-toggle-row">
-                                    <label class="checkbox-container inline-control">
-                                        <input type="checkbox" id="calc-help-toggle" checked>
-                                        <span class="checkmark"></span>
-                                        Mostrar textos de ayuda
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="form-group checkbox-group" data-help="Activa esta opción si deseas reemplazar la depreciación automática de la impresora por una tarifa manual.">
-                                <label class="checkbox-container">
-                                    <input type="checkbox" id="calc-override-depr">
-                                    <span class="checkmark"></span>
-                                    Sobrescribir costo de desgaste por hora
-                                </label>
-                            </div>
-                            <div class="form-group" id="calc-override-value-group" style="display:none;" data-help="Escribe la tarifa manual por hora que se usará en lugar del cálculo automático.">
-                                <label for="calc-override-depr-val">Costo desgaste personalizado ($ / hora)</label>
-                                <div class="input-unit">
-                                    <span class="currency-symbol">$</span>
-                                    <input type="number" id="calc-override-depr-val" min="0" step="1" value="0">
                                 </div>
                             </div>
 

@@ -324,8 +324,6 @@ function initCalculatorForm() {
     const resetBtn = document.getElementById('btn-reset-calc');
     const exportBtn = document.getElementById('btn-export-pdf');
     const saveQuoteBtn = document.getElementById('btn-save-quote');
-    const overrideCheckbox = document.getElementById('calc-override-depr');
-    const overrideValGroup = document.getElementById('calc-override-value-group');
     const helpToggle = document.getElementById('calc-help-toggle');
     
     // Sliders update text labels
@@ -344,16 +342,6 @@ function initCalculatorForm() {
         calculateCosts();
     });
     
-    // Toggle manual override input visibility
-    overrideCheckbox.addEventListener('change', (e) => {
-        if (e.target.checked) {
-            overrideValGroup.style.display = 'block';
-        } else {
-            overrideValGroup.style.display = 'none';
-        }
-        calculateCosts();
-    });
-
     syncCalculatorHelpToggle(state.ui.calculatorHelpVisible !== false);
     applyCalculatorHelpVisibility(helpToggle.checked);
     helpToggle.addEventListener('change', (e) => {
@@ -375,7 +363,6 @@ function initCalculatorForm() {
     // Reset button
     resetBtn.addEventListener('click', () => {
         form.reset();
-        overrideValGroup.style.display = 'none';
         currentHistoryId = null;
         state.ui.calculatorHelpVisible = helpToggle.checked;
         
@@ -461,8 +448,6 @@ function calculateCosts() {
     const failMarginPct = parseFloat(document.getElementById('calc-margin-fail').value) || 0;
     const profitMarginPct = parseFloat(document.getElementById('calc-margin-profit').value) || 0;
     
-    const overrideCheckbox = document.getElementById('calc-override-depr').checked;
-    const overrideVal = parseFloat(document.getElementById('calc-override-depr-val').value) || 0;
     const existingQuote = currentHistoryId ? state.history.find(item => item.id === currentHistoryId) : null;
     const productName = productNameInput || (existingQuote && existingQuote.name) || '';
     
@@ -512,10 +497,7 @@ function calculateCosts() {
     }
     
     // Printer wear & depreciation
-    let deprRatePerHour = printer.overrideDepr ? printer.overrideDeprVal : (printer.cost / printer.lifetime);
-    if (overrideCheckbox) {
-        deprRatePerHour = overrideVal;
-    }
+    const deprRatePerHour = printer.overrideDepr ? printer.overrideDeprVal : (printer.cost / printer.lifetime);
     const printerDeprCost = deprRatePerHour * totalPrintTimeInHours;
     
     // Electricity Cost
@@ -701,9 +683,7 @@ function buildQuoteSnapshot() {
             postTimeVal: lastCalculatedData.postTimeVal,
             postFixedVal: lastCalculatedData.postFixedVal,
             failMarginPct: lastCalculatedData.failMarginPct,
-            profitMarginPct: lastCalculatedData.profitMarginPct,
-            overrideCheckbox: document.getElementById('calc-override-depr').checked,
-            overrideVal: parseFloat(document.getElementById('calc-override-depr-val').value) || 0
+            profitMarginPct: lastCalculatedData.profitMarginPct
         },
         result: {
             totalPrice: lastCalculatedData.totalPrice,
@@ -766,9 +746,6 @@ function loadQuoteIntoCalculator(quote) {
     document.getElementById('val-margin-fail').textContent = draft.failMarginPct ?? state.settings.failMargin;
     document.getElementById('calc-margin-profit').value = draft.profitMarginPct ?? state.settings.profitMargin;
     document.getElementById('val-margin-profit').textContent = draft.profitMarginPct ?? state.settings.profitMargin;
-    document.getElementById('calc-override-depr').checked = Boolean(draft.overrideCheckbox);
-    document.getElementById('calc-override-value-group').style.display = draft.overrideCheckbox ? 'block' : 'none';
-    document.getElementById('calc-override-depr-val').value = draft.overrideVal ?? 0;
 
     updateSaveQuoteButton();
     activateTab('tab-calculator');
