@@ -29,3 +29,4 @@ Normalmente queda en:
 - Revisa que Pages esté configurado en **GitHub Actions** y no en una rama.
 - Verifica que `index.html`, `style.css` y `app.js` usen rutas relativas.
 - Si el despliegue quedó atascado, vuelve a hacer `push` o usa **Run workflow** desde Actions.
+- Si ves `Deployment failed, try again later`, normalmente es un fallo temporal de GitHub Pages.
