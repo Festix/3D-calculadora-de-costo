@@ -33,6 +33,10 @@
                     <svg viewBox="0 0 24 24" class="tab-icon"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2zm0 8H7v-2h10v2z"/></svg>
                     <span>Calculadora</span>
                 </button>
+                <button class="tab-btn" data-tab="tab-history">
+                    <svg viewBox="0 0 24 24" class="tab-icon"><path d="M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4 2 .75-1.23-3.25-1.92V8z"/></svg>
+                    <span>Historial</span>
+                </button>
                 <button class="tab-btn" data-tab="tab-filaments">
                     <svg viewBox="0 0 24 24" class="tab-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.53c-.26-.81-1-1.4-1.9-1.4h-1v-3c0-.55-.45-1-1-1h-6v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.4z"/></svg>
                     <span>Filamentos</span>
@@ -64,6 +68,10 @@
                     <section class="card glass form-panel">
                             <h2 class="section-title">Datos para el Cálculo</h2>
                         <form id="calc-form">
+                            <div class="form-group" data-help="Nombre opcional para identificar la cotización guardada en el historial.">
+                                <label for="calc-product-name">Nombre del Producto</label>
+                                <input type="text" id="calc-product-name" placeholder="Ej. Soporte para sensor">
+                            </div>
                             <!-- Filamento -->
                             <div class="form-group" data-help="Elige el material cuyo precio y peso de carrete se usarán en el cálculo.">
                                 <label for="calc-filament">Material / Filamento</label>
@@ -188,6 +196,7 @@
                                     <span>Ganancia por pieza: <strong id="res-ganancia-unit" style="color: var(--accent-emerald);">$0</strong></span>
                                     <span>Ganancia del lote: <strong id="res-ganancia-cost">$0.00</strong></span>
                                 </div>
+                                <div id="result-notices" class="result-notices" aria-live="polite"></div>
                             </div>
 
                             <div class="card glass quick-adjust-card">
@@ -206,6 +215,13 @@
                                         <input type="range" id="calc-margin-profit" min="0" max="300" step="5" value="200">
                                         <div class="range-value"><span id="val-margin-profit">200</span>%</div>
                                     </div>
+                                </div>
+                                <div class="help-toggle-row">
+                                    <label class="checkbox-container inline-control">
+                                        <input type="checkbox" id="calc-help-toggle" checked>
+                                        <span class="checkmark"></span>
+                                        Mostrar textos de ayuda
+                                    </label>
                                 </div>
                             </div>
 
@@ -278,6 +294,7 @@
                         <!-- Action Buttons -->
                         <div class="calculator-actions">
                             <button type="button" class="btn btn-secondary" id="btn-reset-calc">Limpiar Campos</button>
+                            <button type="button" class="btn btn-secondary" id="btn-save-quote">Guardar Cotización</button>
                             <button type="button" class="btn btn-primary btn-glow" id="btn-export-pdf">
                                 <svg viewBox="0 0 24 24" class="btn-icon"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
                                 Descargar Cotización PDF
@@ -285,6 +302,18 @@
                         </div>
                     </section>
                 </div>
+            </div>
+
+            <!-- TAB: HISTORY -->
+            <div id="tab-history" class="tab-content">
+                <div class="content-header">
+                    <h2>Historial de Cotizaciones</h2>
+                    <button class="btn btn-danger" id="btn-clear-history">Borrar Todo</button>
+                </div>
+                <div class="card glass history-summary">
+                    <p>Se guardan las últimas 50 cotizaciones. Al abrir una, podés editarla y volver a guardarla.</p>
+                </div>
+                <div id="history-container" class="history-list"></div>
             </div>
 
             <!-- TAB: FILAMENTS -->
@@ -371,6 +400,16 @@
                         <div class="danger-actions">
                             <button type="button" class="btn btn-danger" id="btn-reset-db">Restablecer Datos por Defecto</button>
                         </div>
+                    </section>
+
+                    <section class="card glass backup-zone">
+                        <h2>Backup y Restore</h2>
+                        <p>Exporta o importa todo el sistema: filamentos, impresoras, ajustes e historial.</p>
+                        <div class="danger-actions">
+                            <button type="button" class="btn btn-secondary" id="btn-export-json">Exportar JSON</button>
+                            <button type="button" class="btn btn-primary" id="btn-import-json">Importar JSON</button>
+                        </div>
+                        <input type="file" id="import-json-input" accept="application/json" hidden>
                     </section>
                 </div>
             </div>
@@ -530,6 +569,7 @@
             <div class="invoice-details-grid" style="grid-template-columns: repeat(3, 1fr);">
                 <div>
                     <h4>Detalles del Proyecto</h4>
+                    <p><strong>Producto:</strong> <span id="pdf-product-name">Cotización</span></p>
                     <p><strong>Material Usado:</strong> <span id="pdf-filament-name">PLA Genérico</span></p>
                     <p><strong>Peso Pieza:</strong> <span id="pdf-weight">0</span> g</p>
                     <p><strong>Impresora:</strong> <span id="pdf-printer-name">Ender 3</span></p>
