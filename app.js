@@ -839,7 +839,7 @@ function renderFilamentsList() {
             <span class="profile-type">${fil.type}</span>
             <div class="profile-details">
                 <span>Costo del Rollo: <strong>${formatCurrency(fil.price)}</strong></span>
-                <span>Peso del Rollo: <strong>${fil.weight}g</strong></span>
+                <span>Cantidad de filamento en el rollo: <strong>${fil.weight}g</strong></span>
                 <span>Costo por gramo: <strong>${formatDepreciation(fil.price / fil.weight)}</strong></span>
             </div>
             <div class="profile-actions">

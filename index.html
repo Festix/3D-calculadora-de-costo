@@ -80,7 +80,7 @@
                                 <input type="text" id="calc-product-name" placeholder="Ej. Soporte para sensor">
                             </div>
                             <!-- Filamento -->
-                            <div class="form-group" data-help="Elige el material cuyo precio y peso de carrete se usarán en el cálculo.">
+                            <div class="form-group" data-help="Elige el material cuyo precio y cantidad de filamento disponible se usarán en el cálculo.">
                                 <label for="calc-filament">Material / Filamento</label>
                                 <div class="select-with-btn">
                                     <select id="calc-filament" required>
@@ -418,8 +418,8 @@
                 <input type="hidden" id="modal-filament-id">
                 
                 <div class="form-group">
-                    <label for="modal-filament-name">Nombre / Marca del Filamento</label>
-                    <input type="text" id="modal-filament-name" placeholder="Ej. Hatchbox PLA Rojo" required>
+                    <label for="modal-filament-name">Nombre / Marca / Tipo del Filamento</label>
+                    <input type="text" id="modal-filament-name" placeholder="Ej. PLA genérico o Hatchbox PLA Rojo" required>
                 </div>
 
                 <div class="grid-2-col">
@@ -438,7 +438,7 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="modal-filament-weight">Peso del Carrete (g)</label>
+                        <label for="modal-filament-weight">Cantidad de filamento en el rollo (peso)</label>
                         <div class="input-unit">
                             <input type="number" id="modal-filament-weight" min="1" value="1000" required>
                             <span class="unit">g</span>
