@@ -141,7 +141,7 @@
                             </div>
                                 <div class="cost-subtotals">
                                     <span>Costo de fabricación: <strong id="res-subtotal">$0.00</strong></span>
-                                    <span>Margen de falla: <strong id="res-falla-cost">$0.00</strong></span>
+                                    <span>Fallas de impresión: <strong id="res-falla-cost">$0.00</strong></span><span>Fallas de accesorios: <strong id="res-accessory-fail">$0.00</strong></span>
                                     <span>Ganancia por pieza: <strong id="res-ganancia-unit" style="color: var(--accent-emerald);">$0</strong></span>
                                     <span>Ganancia del lote: <strong id="res-ganancia-cost">$0.00</strong></span>
                                 </div>
@@ -155,7 +155,7 @@
                                 </div>
                                 <div class="grid-2-col quick-adjust-grid">
                                     <div class="form-group" data-help="Porcentaje extra para contemplar fallas, errores de impresión o retrabajo.">
-                                        <label for="calc-margin-fail">Margen de Error / Falla (%)</label>
+                                        <label for="calc-margin-fail">Fallas de impresión (%)</label>
                                         <input type="range" id="calc-margin-fail" min="0" max="50" step="1" value="10">
                                         <div class="range-value"><span id="val-margin-fail">10</span>%</div>
                                     </div>
@@ -303,14 +303,14 @@
                             
                             <div class="grid-2-col">
                                 <div class="form-group">
-                                    <label for="set-margin-fail">Porcentaje de Fallas (%)</label>
+                                    <label for="set-margin-fail">Fallas de impresión (%)</label>
                                     <div class="input-unit">
                                         <input type="number" id="set-margin-fail" min="0" max="100" required step="any">
                                         <span class="unit">%</span>
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <label for="set-margin-profit">Porcentaje de Ganancia (%)</label>
+                                    <label for="set-accessory-fail">Fallas de accesorios (%)</label><div class="input-unit"><input type="number" id="set-accessory-fail" min="0" max="100" required step="any"><span class="unit">%</span></div></div><div class="form-group"><label for="set-margin-profit">Ganancia de impresión (%)</label>
                                     <div class="input-unit">
                                         <input type="number" id="set-margin-profit" min="0" required step="any">
                                         <span class="unit">%</span>
@@ -557,11 +557,11 @@
                         <td class="text-right" id="pdf-table-subtotal">$0.00</td>
                     </tr>
                     <tr>
-                        <td>Margen de Riesgo / Falla (<span id="pdf-fail-percent">0</span>%)</td>
+                        <td>Fallas de impresión (<span id="pdf-fail-percent">0</span>%)</td>
                         <td class="text-right" id="pdf-table-fail">$0.00</td>
                     </tr>
                     <tr>
-                        <td>Margen de Ganancia (<span id="pdf-profit-percent">0</span>%)</td>
+                        <td>Fallas de accesorios (<span id="pdf-accessory-fail-percent">0</span>%)</td><td class="text-right" id="pdf-table-accessory-fail">$0.00</td></tr><tr><td>Ganancia de impresión (<span id="pdf-profit-percent">0</span>%)</td>
                         <td class="text-right" id="pdf-table-profit">$0.00</td>
                     </tr>
                 </tbody>
