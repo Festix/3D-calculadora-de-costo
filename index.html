@@ -130,7 +130,7 @@
 <button type="button" class="btn btn-secondary" id="accessory-manual">Agregar manualmente</button>
 
 </section>
-<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">05</span> Imagen de referencia</h3><div class="form-group quote-image-field"><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se incluye en el PDF, no en el historial.</small></div></section>
+<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">05</span> Imagen de referencia</h3><div class="form-group quote-image-field"><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se comprime y guarda con la cotización y el respaldo.</small><img id="quote-image-preview" alt="Imagen guardada del proyecto" hidden style="max-width:100%;max-height:180px;object-fit:contain;margin-top:12px"><button type="button" class="btn btn-secondary" id="quote-image-remove">Quitar imagen</button></div></section>
 <input type="hidden" id="calc-post-time" value="0">
 </form>
                     </section>
@@ -287,24 +287,6 @@
                                 <span class="help-text">El costo promedio que te cobra tu compañía eléctrica por cada kWh consumido.</span>
                             </div>
 
-                            <div class="form-group">
-                                <label for="set-labor">Tarifa de Mano de Obra (por hora)</label>
-                                <div class="input-unit">
-                                    <span class="currency-symbol">$</span>
-                                    <input type="number" id="set-labor" min="0" step="any" placeholder="Ej. 5000" required>
-                                </div>
-                                <span class="help-text">Tu costo/tarifa por hora para preparación, laminación y mantenimiento de archivos.</span>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="set-post-labor">Tarifa de Mano de Obra de Accesorios (por hora)</label>
-                                <div class="input-unit">
-                                    <span class="currency-symbol">$</span>
-                                    <input type="number" id="set-post-labor" min="0" step="any" placeholder="Ej. 5000" required>
-                                </div>
-                                <span class="help-text">Tu costo/tarifa por hora para tareas como lijado, pintado, limpieza de soportes o ensamble.</span>
-                            </div>
-
                             <div class="form-section-divider">Márgenes por Defecto</div>
                             
                             <div class="grid-2-col">
@@ -430,7 +412,7 @@
 
                 <div class="grid-2-col">
                     <div class="form-group">
-                        <label for="modal-printer-power">Consumo de Energía (W)</label>
+                        <label for="modal-printer-power">Consumo promedio durante la impresión (W)</label>
                         <div class="input-unit">
                             <input type="number" id="modal-printer-power" min="1" placeholder="Ej. 350" required step="any">
                             <span class="unit">W</span>
