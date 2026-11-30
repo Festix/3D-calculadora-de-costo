@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
     electricityCost: 80.00,     // Pesos per kWh
     laborRate: 4500.00,         // Pesos per hour (prep)
     postLaborRate: 5000.00,     // Pesos per hour (post-processing)
+    accessoryFailMargin: 0,
     failMargin: 10,            // % default fail rate
     profitMargin: 200          // % default profit markup
 };
@@ -55,7 +56,7 @@ function formatNumber(val, decimals = 0) {
 }
 
 function formatCurrency(val) {
-    return '$ ' + formatNumber(Math.round(val), 0);
+    return '$ ' + Intl.NumberFormat('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2}).format(val);
 }
 
 function formatDepreciation(val) {
@@ -138,6 +139,7 @@ function normalizeSettings(settings) {
         electricityCost: Math.max(0, toNumber(source.electricityCost, DEFAULT_SETTINGS.electricityCost)),
         laborRate: Math.max(0, toNumber(source.laborRate, DEFAULT_SETTINGS.laborRate)),
         postLaborRate: Math.max(0, toNumber(source.postLaborRate, DEFAULT_SETTINGS.postLaborRate)),
+        accessoryFailMargin: Math.min(100, Math.max(0, toNumber(source.accessoryFailMargin, DEFAULT_SETTINGS.accessoryFailMargin))),
         failMargin: Math.max(0, toNumber(source.failMargin, DEFAULT_SETTINGS.failMargin)),
         profitMargin: Math.max(0, toNumber(source.profitMargin, DEFAULT_SETTINGS.profitMargin))
     };
@@ -436,15 +438,15 @@ let currentHistoryId = null;
 function calculateCosts() {
     const productNameInput = document.getElementById('calc-product-name').value.trim();
     const filamentId = document.getElementById('calc-filament').value;
-    const weightVal = parseFloat(document.getElementById('calc-weight').value) || 0;
+    const weightVal = Math.max(0, toNumber(document.getElementById('calc-weight').value));
     const printerId = document.getElementById('calc-printer').value;
-    const hoursVal = parseFloat(document.getElementById('calc-time-hours').value) || 0;
-    const minutesVal = parseFloat(document.getElementById('calc-time-minutes').value) || 0;
-    const prepTimeVal = parseFloat(document.getElementById('calc-prep-time').value) || 0;
-    const designVal = Math.max(0,Number(document.getElementById('calc-design').value)||0);
-    const extraVal = Math.max(0,Number(document.getElementById('calc-extra').value)||0);
-    const postTimeVal = parseFloat(document.getElementById('calc-post-time').value) || 0;
-    const postFixedVal = parseFloat(document.getElementById('calc-post-fixed').value) || 0;
+    const hoursVal = Math.max(0, toNumber(document.getElementById('calc-time-hours').value));
+    const minutesVal = Math.max(0, toNumber(document.getElementById('calc-time-minutes').value));
+    const prepTimeVal = Math.max(0, toNumber(document.getElementById('calc-prep-time').value));
+    const designVal = Math.max(0,toNumber(document.getElementById('calc-design').value));
+    const extraVal = Math.max(0,toNumber(document.getElementById('calc-extra').value));
+    const postTimeVal = Math.max(0, toNumber(document.getElementById('calc-post-time').value));
+    const postFixedVal = Math.max(0, toNumber(document.getElementById('calc-post-fixed').value));
     
     // New batch fields
     const qtyVal = Math.max(1, parseInt(document.getElementById('calc-qty').value) || 1);
@@ -456,11 +458,12 @@ function calculateCosts() {
     document.querySelector('label[for="calc-waste-bed"]').textContent = single ? 'Desperdicio de impresión' : 'Desperdicio por cama';
     document.getElementById('calc-time-label').textContent = single ? 'Tiempo de impresión de una pieza' : 'Tiempo de impresión de la cama completa';
     const piecesBedVal = single ? 1 : Math.max(1, parseInt(bedInput.value) || 1);
-    const wasteBedVal = parseFloat(document.getElementById('calc-waste-bed').value) || 0;
+    const wasteBedVal = Math.max(0, toNumber(document.getElementById('calc-waste-bed').value));
     const timeModeVal = document.getElementById('calc-time-mode').value;
     
-    const failMarginPct = parseFloat(document.getElementById('calc-margin-fail').value) || 0;
-    const profitMarginPct = parseFloat(document.getElementById('calc-margin-profit').value) || 0;
+    const failMarginPct = Math.max(0, toNumber(document.getElementById('calc-margin-fail').value));
+    const accessoryFailMarginPct = Math.max(0,toNumber(state.settings.accessoryFailMargin));
+    const profitMarginPct = Math.max(0, toNumber(document.getElementById('calc-margin-profit').value));
     
     const existingQuote = currentHistoryId ? state.history.find(item => item.id === currentHistoryId) : null;
     const productName = productNameInput || (existingQuote && existingQuote.name) || '';
@@ -481,6 +484,7 @@ function calculateCosts() {
             postProcessCost: 0,
             subtotal: 0,
             failCost: 0,
+            accessoryFailCost: 0,
             profitMarkup: 0,
             totalPrice: 0,
             unitPrice: 0,
@@ -522,17 +526,18 @@ function calculateCosts() {
     const laborCost = prepTimeVal + designVal + postFixedVal + extraVal;
     
     // Post-processing Cost (Entered as total for the batch/project)
-    const postProcessCost = quoteAccessories.reduce((sum,a)=>sum+a.price*a.count,0)*qtyVal;
+    const postProcessCost = quoteAccessories.reduce((sum,a)=>sum+Math.max(0,toNumber(a.price))*Math.max(0,toNumber(a.count)),0)*qtyVal;
     
     // Subtotal (Production Cost)
     const subtotal = filamentCost + printerDeprCost + electricityCost + laborCost + postProcessCost;
     
     // Margins
     const failCost = (filamentCost + printerDeprCost + electricityCost) * (failMarginPct / 100);
-    const profitMarkup = (subtotal + failCost) * (profitMarginPct / 100);
+    const accessoryFailCost = postProcessCost * accessoryFailMarginPct / 100;
+    const profitMarkup = (filamentCost + printerDeprCost + electricityCost + failCost) * (profitMarginPct / 100);
 
     // Suggested Retail Price (round once at the end to preserve pricing semantics)
-    const totalPrice = Math.round(subtotal + failCost + profitMarkup);
+    const totalPrice = subtotal + failCost + accessoryFailCost + profitMarkup;
     const unitPrice = totalPrice / qtyVal;
     const profitPerUnit = profitMarkup / qtyVal;
     
@@ -549,7 +554,7 @@ function calculateCosts() {
         designVal, extraVal, accessories: quoteAccessories.map(a=>({...a})),
         postTimeVal,
         postFixedVal,
-        failMarginPct,
+        failMarginPct, accessoryFailMarginPct,
         profitMarginPct,
         qtyVal,
         piecesBedVal,
@@ -563,7 +568,7 @@ function calculateCosts() {
         laborCost,
         postProcessCost,
         subtotal,
-        failCost,
+        failCost, accessoryFailCost,
         profitMarkup,
         totalPrice,
         unitPrice,
@@ -585,6 +590,7 @@ function updateResultsDOM(data) {
     document.getElementById('res-total').textContent = formatCurrency(data.totalPrice);
     document.getElementById('res-subtotal').textContent = formatCurrency(data.subtotal);
     document.getElementById('res-falla-cost').textContent = formatCurrency(data.failCost);
+    document.getElementById('res-accessory-fail').textContent = formatCurrency(data.accessoryFailCost || 0);
     document.getElementById('res-ganancia-cost').textContent = formatCurrency(data.profitMarkup);
     document.getElementById('res-ganancia-unit').textContent = formatCurrency(data.profitPerUnit);
     
@@ -702,6 +708,7 @@ function buildQuoteSnapshot() {
             postTimeVal: lastCalculatedData.postTimeVal,
             postFixedVal: lastCalculatedData.postFixedVal,
             failMarginPct: lastCalculatedData.failMarginPct,
+            accessoryFailMarginPct: lastCalculatedData.accessoryFailMarginPct,
             profitMarginPct: lastCalculatedData.profitMarginPct
         },
         result: {
@@ -709,6 +716,7 @@ function buildQuoteSnapshot() {
             unitPrice: lastCalculatedData.unitPrice,
             subtotal: lastCalculatedData.subtotal,
             failCost: lastCalculatedData.failCost,
+            accessoryFailCost: lastCalculatedData.accessoryFailCost,
             profitMarkup: lastCalculatedData.profitMarkup,
             laborCost: lastCalculatedData.laborCost,
             postProcessCost: lastCalculatedData.postProcessCost,
@@ -1133,6 +1141,7 @@ function populateSettingsForm() {
     document.getElementById('set-labor').value = state.settings.laborRate;
     document.getElementById('set-post-labor').value = state.settings.postLaborRate;
     document.getElementById('set-margin-fail').value = state.settings.failMargin;
+    document.getElementById('set-accessory-fail').value = state.settings.accessoryFailMargin;
     document.getElementById('set-margin-profit').value = state.settings.profitMargin;
 }
 
@@ -1179,6 +1188,7 @@ function initSettingsForm() {
         state.settings.laborRate = parseFloat(document.getElementById('set-labor').value) || 0;
         state.settings.postLaborRate = parseFloat(document.getElementById('set-post-labor').value) || 0;
         state.settings.failMargin = parseFloat(document.getElementById('set-margin-fail').value) || 0;
+        state.settings.accessoryFailMargin = Math.min(100,Math.max(0,toNumber(document.getElementById('set-accessory-fail').value)));
         state.settings.profitMargin = parseFloat(document.getElementById('set-margin-profit').value) || 0;
         
         saveState();
@@ -1358,6 +1368,8 @@ function exportToPDF() {
     
     document.getElementById('pdf-fail-percent').textContent = d.failMarginPct;
     document.getElementById('pdf-table-fail').textContent = formatCurrency(d.failCost);
+    document.getElementById('pdf-accessory-fail-percent').textContent = d.accessoryFailMarginPct;
+    document.getElementById('pdf-table-accessory-fail').textContent = formatCurrency(d.accessoryFailCost);
     
     document.getElementById('pdf-profit-percent').textContent = d.profitMarginPct;
     document.getElementById('pdf-table-profit').textContent = formatCurrency(d.profitMarkup);
