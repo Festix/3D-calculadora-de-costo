@@ -860,9 +860,9 @@ function renderHistoryList() {
                 <div class="history-item-total">${formatCurrency(item.result.totalPrice || 0)}</div>
             </div>
             <div class="history-item-actions">
-                <button type="button" class="btn btn-secondary history-open-btn" data-id="${item.id}">Abrir</button>
-                <button type="button" class="btn btn-secondary history-export-btn" data-id="${item.id}">Exportar proyecto</button>
-                <button type="button" class="btn btn-danger history-delete-btn" data-id="${item.id}">Borrar</button>
+                <button type="button" class="btn btn-secondary history-open-btn" data-id="${escapeHtml(item.id)}">Abrir</button>
+                <button type="button" class="btn btn-secondary history-export-btn" data-id="${escapeHtml(item.id)}">Exportar proyecto</button>
+                <button type="button" class="btn btn-danger history-delete-btn" data-id="${escapeHtml(item.id)}">Borrar</button>
             </div>
         </article>
     `).join('');
@@ -910,10 +910,10 @@ function renderFilamentsList() {
                 <span>Costo por gramo: <strong>${formatDepreciation(fil.price / fil.weight)}</strong></span>
             </div>
             <div class="profile-actions">
-                <button class="icon-btn edit-fil-btn" data-id="${fil.id}" title="Editar">
+                <button class="icon-btn edit-fil-btn" data-id="${escapeHtml(fil.id)}" title="Editar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>
                 </button>
-                <button class="icon-btn delete-fil-btn" data-id="${fil.id}" title="Eliminar">
+                <button class="icon-btn delete-fil-btn" data-id="${escapeHtml(fil.id)}" title="Eliminar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>
                 </button>
             </div>
@@ -1030,10 +1030,10 @@ function renderPrintersList() {
                 <span>Costo de depreciación: <strong>${formatDepreciation(deprHour)} / hora</strong> ${prn.overrideDepr ? '<em style="font-size:11px;color:var(--primary);">(Tarifa Fija)</em>' : ''}</span>
             </div>
             <div class="profile-actions">
-                <button class="icon-btn edit-prn-btn" data-id="${prn.id}" title="Editar">
+                <button class="icon-btn edit-prn-btn" data-id="${escapeHtml(prn.id)}" title="Editar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>
                 </button>
-                <button class="icon-btn delete-prn-btn" data-id="${prn.id}" title="Eliminar">
+                <button class="icon-btn delete-prn-btn" data-id="${escapeHtml(prn.id)}" title="Eliminar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>
                 </button>
             </div>
@@ -1383,10 +1383,11 @@ async function importIndividualProject(file) {
     if (alreadyImported && !confirm('Este proyecto ya fue importado anteriormente. ¿Querés crear otra copia?')) return false;
     const existing = state.history.find(x => x.id === q.id);
     if (existing && !confirm('Ya existe un proyecto con este identificador. ¿Importarlo como copia independiente?')) return false;
+    const sourceId = q.id;
     const now = new Date().toISOString();
     q.id = 'cot-import-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
     q.updatedAt=now;
-    q.portable={resources:parsed.resources, importedAt:now, differences, sourceId:parsed.project.id, sourceCreatedAt:q.createdAt};
+    q.portable={resources:parsed.resources, importedAt:now, differences, sourceId, sourceCreatedAt:q.createdAt};
     const next = {...state,history:[q,...state.history]};
     localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(next));
     state=next;
