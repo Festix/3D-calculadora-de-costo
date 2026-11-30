@@ -304,6 +304,7 @@ function initTabs() {
             calculateCosts();
         }
 
+        if (targetTab === 'tab-accessories') renderAccessories();
         if (targetTab === 'tab-history') {
             renderHistoryList();
         }
@@ -1193,6 +1194,7 @@ function initSettingsForm() {
             populateDropdowns();
             renderFilamentsList();
             renderPrintersList();
+            renderAccessories();
             populateSettingsForm();
             renderHistoryList();
             
@@ -1287,6 +1289,7 @@ function initHistoryAndBackup() {
                 populateDropdowns();
                 renderFilamentsList();
                 renderPrintersList();
+                renderAccessories();
                 populateSettingsForm();
                 syncCalculatorMarginControls();
                 syncCalculatorHelpToggle(state.ui.calculatorHelpVisible !== false);
@@ -1388,9 +1391,24 @@ function exportToPDF() {
 let quoteAccessories = [];
 function initAccessories(){
  const $=id=>document.getElementById(id);
- $('accessory-add').onclick=()=>{const a=(state.accessories||[])[$('accessory-select').value];if(a){quoteAccessories.push({...a,count:1});renderAccessories();calculateCosts();}};
+ $('accessory-add').onclick=()=>{const selected=$('accessory-select').value; const a=selected===''?null:(state.accessories||[])[Number(selected)];if(a){quoteAccessories.push({...a,count:1});renderAccessories();calculateCosts();}};
  $('accessory-manual').onclick=()=>{quoteAccessories.push({name:'',price:0,count:1});renderAccessories();calculateCosts();};
- $('accessory-new').onclick=()=>{(state.accessories ||= []).push({name:'Nuevo accesorio',price:0});saveState();renderAccessories();};
+ let editing = null;
+ const modal=$('modal-accessory'), form=$('modal-accessory-form');
+ const close=()=>modal.classList.remove('active');
+ window.openAccessoryModal=(index=null)=>{
+ editing=index;form.reset();
+ const a=index===null?null:state.accessories[index];
+ $('modal-accessory-title').textContent=a?'Editar Accesorio':'Añadir Accesorio';
+ $('modal-accessory-name').value=a?a.name:'';
+ $('modal-accessory-price').value=a?a.price:'';
+ modal.classList.add('active');$('modal-accessory-name').focus();
+ };
+ $('btn-add-accessory-modal').onclick=()=>window.openAccessoryModal();
+ $('btn-close-accessory-modal').onclick=close;
+ $('btn-cancel-accessory').onclick=close;
+ window.addEventListener('click',e=>{if(e.target===modal)close();});
+ form.onsubmit=e=>{e.preventDefault();const name=$('modal-accessory-name').value.trim(),price=Number($('modal-accessory-price').value);if(!name||!Number.isFinite(price)||price<0)return;const catalog=state.accessories ||= [];if(editing===null)catalog.push({name,price});else catalog[editing]={name,price};saveState();close();renderAccessories();calculateCosts();};
  renderAccessories();
 }
 function renderAccessories(){
@@ -1409,8 +1427,21 @@ function renderAccessories(){
  name.oninput=()=>{a.name=name.value;change();};price.oninput=()=>{a.price=Math.max(0,Number(price.value)||0);change();};
  row.append(grid);
  if(!isCatalog){const count=document.createElement('input');count.type='number';count.min='0';count.step='any';count.value=a.count;count.setAttribute('aria-label','Cantidad por pieza');count.oninput=()=>{a.count=Math.max(0,Number(count.value)||0);change();};const label=document.createElement('label');label.textContent='Cantidad por pieza';label.append(count);row.append(label);}
- const del=document.createElement('button');del.type='button';del.textContent='Eliminar';del.onclick=()=>{items.splice(i,1);if(isCatalog)saveState();renderAccessories();calculateCosts();};row.append(del);host.append(row);
+ const del=document.createElement('button');del.type='button';del.className='btn btn-secondary';del.textContent='Eliminar';del.onclick=()=>{items.splice(i,1);if(isCatalog)saveState();renderAccessories();calculateCosts();};row.append(del);host.append(row);
  });
  }
- rows($('accessory-rows'),quoteAccessories,false);rows($('accessory-catalog'),catalog,true);
+ rows($('accessory-rows'),quoteAccessories,false);
+ const host=$('accessory-catalog');host.replaceChildren();
+ if(!catalog.length){const empty=document.createElement('p');empty.textContent='No hay accesorios cargados todavía.';host.append(empty);}
+ catalog.forEach((a,i)=>{
+ const card=document.createElement('div');card.className='card glass profile-card';
+ const title=document.createElement('h3');title.textContent=a.name;
+ const type=document.createElement('span');type.className='profile-type';type.textContent='Accesorio';
+ const details=document.createElement('div');details.className='profile-details';
+ const cost=document.createElement('span');cost.textContent='Costo unitario: ';const strong=document.createElement('strong');strong.textContent=formatDepreciation(a.price);cost.append(strong);details.append(cost);
+ const actions=document.createElement('div');actions.className='profile-actions';
+ const edit=document.createElement('button');edit.type='button';edit.className='icon-btn';edit.title='Editar';edit.setAttribute('aria-label','Editar');edit.innerHTML='<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>';edit.onclick=()=>window.openAccessoryModal(i);
+ const del=document.createElement('button');del.type='button';del.className='icon-btn';del.title='Eliminar';del.setAttribute('aria-label','Eliminar');del.innerHTML='<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>';del.onclick=()=>{if(confirm('¿Eliminar el accesorio "'+a.name+'"?')){catalog.splice(i,1);saveState();renderAccessories();}};
+ actions.append(edit,del);card.append(title,type,details,actions);host.append(card);
+ });
 }
