@@ -160,7 +160,8 @@ function normalizeHistoryItem(item, index) {
         updatedAt,
         draft: item.draft && typeof item.draft === 'object' ? {...item.draft} : {},
         referenceImage: validReferenceImage(item.referenceImage) ? item.referenceImage : null,
-        result: item.result && typeof item.result === 'object' ? item.result : {}
+        result: item.result && typeof item.result === 'object' ? item.result : {},
+        portable: item.portable && typeof item.portable === 'object' ? item.portable : null
     };
 }
 
@@ -733,6 +734,7 @@ function buildQuoteSnapshot() {
             accessoryFailMarginPct: lastCalculatedData.accessoryFailMarginPct,
             profitMarginPct: lastCalculatedData.profitMarginPct
         },
+        portable: null,
         result: {
             totalPrice: lastCalculatedData.totalPrice,
             unitPrice: lastCalculatedData.unitPrice,
@@ -780,6 +782,7 @@ function loadQuoteIntoCalculator(quote) {
     restoredReferenceImage = quote.referenceImage || null;
     updateReferencePreview();
 
+    if (quote.portable && !confirm('Proyecto importado: precio original '+formatCurrency(quote.result.totalPrice || 0)+'.\n\nSi continuás, se recalculará con los recursos de este dispositivo. ¿Querés recalcular ahora?')) return;
     currentHistoryId = quote.id;
     const draft = quote.draft || {};
 
@@ -856,6 +859,7 @@ function renderHistoryList() {
             </div>
             <div class="history-item-actions">
                 <button type="button" class="btn btn-secondary history-open-btn" data-id="${item.id}">Abrir</button>
+                <button type="button" class="btn btn-secondary history-export-btn" data-id="${item.id}">Exportar proyecto</button>
                 <button type="button" class="btn btn-danger history-delete-btn" data-id="${item.id}">Borrar</button>
             </div>
         </article>
@@ -876,6 +880,9 @@ function renderHistoryList() {
         });
     });
 
+    container.querySelectorAll('.history-export-btn').forEach(btn => {
+        btn.addEventListener('click', () => exportIndividualProject(btn.getAttribute('data-id')));
+    });
     container.querySelectorAll('.history-delete-btn').forEach(btn => {
         btn.addEventListener('click', () => deleteHistoryQuote(btn.getAttribute('data-id')));
     });
@@ -1289,6 +1296,93 @@ function initModals() {
     });
 }
 
+
+const PROJECT_FORMAT = '3d-cost-studio-project';
+function projectResources(quote) {
+    const draft = quote.draft || {};
+    return {
+        filament: state.filaments.find(x => x.id === draft.filamentId) || null,
+        printer: state.printers.find(x => x.id === draft.printerId) || null,
+        settings: {...state.settings},
+        accessories: Array.isArray(draft.accessories) ? draft.accessories.map(x => ({...x})) : []
+    };
+}
+function makeIndividualProject(quote) {
+    if (!quote || !quote.draft || !quote.result) throw Error('Cotización incompleta');
+    return {format: PROJECT_FORMAT, version: 1, exportedAt: new Date().toISOString(),
+        project: {...quote, portable: null}, resources: quote.portable?.resources || projectResources(quote)};
+}
+function parseIndividualProject(raw) {
+    if (!raw || raw.format !== PROJECT_FORMAT || raw.version !== 1 || !raw.project || !raw.resources)
+        throw Error('No es un proyecto individual compatible');
+    const q = raw.project, r = raw.resources;
+    if (typeof q.name !== 'string' || !q.name.trim() || !q.draft || typeof q.draft !== 'object' ||
+        !q.result || !Number.isFinite(q.result.totalPrice) || q.result.totalPrice < 0 ||
+        !r.settings || typeof r.settings !== 'object' ||
+        (r.filament && typeof r.filament.name !== 'string') ||
+        (r.printer && typeof r.printer.name !== 'string') ||
+        (q.referenceImage && !validReferenceImage(q.referenceImage)))
+        throw Error('Datos del proyecto inválidos');
+    return {project: normalizeHistoryItem(q, 0), resources: r};
+}
+function projectDifferences(resources) {
+    const differences = [];
+    const compare = (label, old, current) => {
+        if (old !== current) differences.push(label+': archivo '+String(old ?? 'sin dato')+' / dispositivo '+String(current ?? 'no encontrado'));
+    };
+    for (const [key,label] of [['filament','Filamento'],['printer','Impresora']]) {
+        const old = resources[key];
+        if (!old) continue;
+        const collection = key === 'filament' ? state.filaments : state.printers;
+        const current = collection.find(x => x.id === old.id) || collection.find(x => x.name === old.name);
+        if (!current) { differences.push(label+' no encontrado: '+old.name); continue; }
+        for (const prop of (key === 'filament' ? ['price','weight'] : ['power','cost','lifetime','overrideDepr','overrideDeprVal']))
+            compare(label+' '+prop,old[prop],current[prop]);
+    }
+    for (const prop of ['electricityCost','accessoryFailMargin','failMargin','profitMargin'])
+        compare('Ajustes '+prop,resources.settings[prop],state.settings[prop]);
+    for (const a of (resources.accessories || [])) {
+        if (!a.catalogName) continue;
+        const local = state.accessories.find(x => x.name === a.catalogName);
+        compare('Accesorio '+a.catalogName, a.price, local?.price);
+    }
+    return differences;
+}
+function exportIndividualProject(id) {
+    const quote = state.history.find(x => x.id === id);
+    if (!quote) return;
+    const data = JSON.stringify(makeIndividualProject(quote),null,2);
+    const url = URL.createObjectURL(new Blob([data],{type:'application/json'}));
+    const a = document.createElement('a');
+    a.href=url;
+    a.download=(quote.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,65)||'proyecto')+'.3dc.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function importIndividualProject(file) {
+    if (file.size > 15 * 1024 * 1024) throw Error('Archivo demasiado grande (máximo 15 MB)');
+    const parsed = parseIndividualProject(JSON.parse(await file.text()));
+    const differences = projectDifferences(parsed.resources);
+    const q = parsed.project;
+    const message = 'Proyecto: '+q.name+'\nPrecio original: '+formatCurrency(q.result.totalPrice)+
+        '\n\n'+(differences.length ? 'Diferencias con este dispositivo:\n'+differences.slice(0,20).join('\n')+
+        (differences.length>20?'\n... y '+(differences.length-20)+' más':'') :
+        'No se detectaron diferencias en los recursos comparables.')+
+        '\n\nSe conservará la cotización original y NO se modificarán tus catálogos. ¿Importar?';
+    if (!confirm(message)) return false;
+    const existing = state.history.find(x => x.id === q.id);
+    if (existing && !confirm('Ya existe un proyecto con este identificador. ¿Importarlo como copia independiente?')) return false;
+    const now = new Date().toISOString();
+    q.id = 'cot-import-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+    q.updatedAt=now;
+    q.portable={resources:parsed.resources, importedAt:now, differences};
+    const next = {...state,history:[q,...state.history]};
+    localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(next));
+    state=next;
+    renderHistoryList();
+    return true;
+}
+
 function makeBackup(data, theme) {
     return {format:'3d-cost-studio',version:1,exportedAt:new Date().toISOString(),theme:theme==='light'?'light':'dark',data};
 }
@@ -1315,6 +1409,17 @@ function downloadBackup(data=state) {
 }
 
 function initHistoryAndBackup() {
+    const individualBtn=document.getElementById('btn-import-project');
+    const individualInput=document.getElementById('import-project-input');
+    if (individualBtn && individualInput) {
+        individualBtn.addEventListener('click',()=>individualInput.click());
+        individualInput.addEventListener('change',async e=>{
+            const file=e.target.files?.[0];
+            try {if(file && await importIndividualProject(file)) alert('Proyecto importado. Su precio original se conserva en el historial. Abrirlo para recalcular es opcional.');}
+            catch(err){alert('No se pudo importar el proyecto: '+err.message);}
+            finally {e.target.value='';}
+        });
+    }
     const clearHistoryBtn = document.getElementById('btn-clear-history');
     const exportJsonBtn = document.getElementById('btn-export-json');
     const importJsonBtn = document.getElementById('btn-import-json');
