@@ -63,7 +63,7 @@ function formatDepreciation(val) {
 }
 
 function formatWeight(val) {
-    return Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(val);
+    return Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(val);
 }
 
 function formatDateTimeShort(value) {
@@ -484,7 +484,7 @@ function calculateCosts() {
     const bedsNeeded = Math.ceil(qtyVal / piecesBedVal);
     
     // Filament used: piece weight * total qty + waste per bed * beds needed
-    const totalWeightVal = (weightVal * qtyVal) + (wasteBedVal * bedsNeeded);
+    const totalWeightVal = (weightVal * qtyVal) + (wasteBedVal * qtyVal / piecesBedVal);
     const filamentCost = (totalWeightVal / filament.weight) * filament.price;
     
     // Printing Time calculation (Hours)
@@ -493,7 +493,7 @@ function calculateCosts() {
     if (timeModeVal === 'piece') {
         totalPrintTimeInHours = printTimeInHours * qtyVal;
     } else { // 'bed'
-        totalPrintTimeInHours = printTimeInHours * bedsNeeded;
+        totalPrintTimeInHours = printTimeInHours * qtyVal / piecesBedVal;
     }
     
     // Printer wear & depreciation
@@ -514,7 +514,7 @@ function calculateCosts() {
     const subtotal = filamentCost + printerDeprCost + electricityCost + laborCost + postProcessCost;
     
     // Margins
-    const failCost = subtotal * (failMarginPct / 100);
+    const failCost = (filamentCost + printerDeprCost + electricityCost) * (failMarginPct / 100);
     const profitMarkup = (subtotal + failCost) * (profitMarginPct / 100);
 
     // Suggested Retail Price (round once at the end to preserve pricing semantics)
