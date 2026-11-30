@@ -93,15 +93,6 @@
                                 </div>
                             </div>
                             
-                            <!-- Peso -->
-                            <div class="form-group" data-help="Peso neto de una pieza o de toda la cama, según modalidad.">
-                                <label for="calc-weight">Peso neto de piezas (g)</label>
-                                <div class="input-unit">
-                                    <input type="number" id="calc-weight" min="0" step="any" placeholder="Ej. 150" required>
-                                    <span class="unit">g</span>
-                                </div>
-                            </div>
-
                             <!-- Impresora -->
                             <div class="form-group" data-help="Selecciona la impresora para aplicar su consumo eléctrico y depreciación.">
                                 <label for="calc-printer">Impresora 3D</label>
@@ -115,49 +106,13 @@
                                 </div>
                             </div>
 
-                            <!-- Producción en Lote -->
-                            <div class="form-section-divider">Producción en Lote</div>
-                            <div class="form-group" data-help="Cantidad total de piezas que vas a fabricar en este lote.">
-                                <label for="calc-qty">Cantidad Total de Piezas</label>
-                                <input type="number" id="calc-qty" min="1" value="1" required>
-                            </div>
-                            <div class="grid-2-col">
-                                <div class="form-group" data-help="Cuántas piezas se imprimen juntas en cada cama o tanda.">
-                                    <label for="calc-pieces-bed">Piezas por cama</label>
-                                    <input type="number" id="calc-pieces-bed" min="1" value="1" required>
-                                </div>
-                                <div class="form-group" data-help="Material extra por cama: purgas, soportes, falda o limpieza.">
-                                    <label for="calc-waste-bed">Desperdicio por Cama</label>
-                                    <div class="input-unit">
-                                        <input type="number" id="calc-waste-bed" min="0" value="0" required step="any">
-                                        <span class="unit">g</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group" data-help="Indica si el tiempo ingresado corresponde a una pieza individual o a una cama completa.">
-                                <label for="calc-time-mode">Los datos de impresión corresponden a:</label>
-                                <select id="calc-time-mode">
-                                    <option value="piece">Pieza única</option>
-                                    <option value="bed">Cama multipieza</option>
-                                </select>
-                            </div>
-
-                            <!-- Tiempo de Impresión -->
-                            <div class="form-group" data-help="Tiempo estimado de impresión que usarás para el cálculo.">
-                                <label>Tiempo Estimado de Impresión</label>
-                                <div class="time-inputs">
-                                    <div class="input-unit">
-                                        <input type="number" id="calc-time-hours" min="0" placeholder="Horas" required step="any">
-                                        <span class="unit">h</span>
-                                    </div>
-                                    <div class="input-unit">
-                                        <input type="number" id="calc-time-minutes" min="0" max="59" placeholder="Minutos" required step="any">
-                                        <span class="unit">m</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="form-section-divider">Gastos por proyecto</div>
+                            <div class="form-section-divider">Datos de impresión</div>
+<div class="form-group" data-help="Selecciona si los datos corresponden a una pieza individual o a una cama completa."><label for="calc-time-mode">Modalidad de impresión</label><select id="calc-time-mode"><option value="piece">Pieza única</option><option value="bed">Cama multipieza</option></select></div>
+<div class="form-group" id="calc-pieces-bed-group" style="display:none" data-help="Cantidad de piezas iguales en la cama laminada."><label for="calc-pieces-bed">Piezas por cama</label><input type="number" id="calc-pieces-bed" min="1" value="1" required disabled></div>
+<div class="grid-2-col"><div class="form-group" data-help="Peso neto sin desperdicio."><label for="calc-weight">Peso neto de la pieza</label><div class="input-unit"><input type="number" id="calc-weight" min="0" step="any" required><span class="unit">g</span></div></div><div class="form-group" data-help="Purgas, soportes y material extra de la impresión."><label for="calc-waste-bed">Desperdicio de impresión</label><div class="input-unit"><input type="number" id="calc-waste-bed" min="0" step="any" value="0" required><span class="unit">g</span></div></div></div>
+<div class="form-group" data-help="Tiempo estimado de la impresión seleccionada."><label id="calc-time-label">Tiempo de impresión de una pieza</label><div class="time-inputs"><div class="input-unit"><input type="number" id="calc-time-hours" min="0" step="any" placeholder="Horas" value="0" required><span class="unit">h</span></div><div class="input-unit"><input type="number" id="calc-time-minutes" min="0" max="59.999999" step="any" placeholder="Minutos" value="0" required><span class="unit">m</span></div></div></div>
+<div class="form-section-divider">Pedido</div><div class="form-group" data-help="Cantidad total solicitada por el cliente."><label for="calc-qty">Cantidad total de piezas</label><input type="number" id="calc-qty" min="1" value="1" required></div>
+<div class="form-section-divider">Gastos por proyecto</div>
 <div class="grid-2-col">
 <div class="form-group"><label for="calc-prep-time">Preparación y slicing ($)</label><input type="number" id="calc-prep-time" min="0" step="any" value="0"></div>
 <div class="form-group"><label for="calc-design">Diseño ($)</label><input type="number" id="calc-design" min="0" step="any" value="0"></div>
