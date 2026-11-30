@@ -183,6 +183,7 @@ function normalizeState(rawState) {
         printers: printers.length > 0 ? printers : cloneDefaultPrinters(),
         settings: normalizeSettings(source.settings),
         history: history.slice(0, 50),
+        accessories: Array.isArray(source.accessories) ? source.accessories.filter(a=>a && typeof a.name==='string').map(a=>({name:a.name,price:Math.max(0,toNumber(a.price))})) : [],
         ui: normalizeUI(source.ui)
     };
 }
@@ -228,6 +229,7 @@ function seedDatabase() {
         printers: cloneDefaultPrinters(),
         settings: cloneDefaultSettings(),
         history: [],
+        accessories: [],
         ui: cloneDefaultUI()
     };
     saveState();
@@ -242,6 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initTabs();
     initCalculatorForm();
+    initAccessories();
     initSettingsForm();
     initModals();
     initHistoryAndBackup();
@@ -363,6 +366,7 @@ function initCalculatorForm() {
     // Reset button
     resetBtn.addEventListener('click', () => {
         form.reset();
+        quoteAccessories=[]; renderAccessories();
         currentHistoryId = null;
         state.ui.calculatorHelpVisible = helpToggle.checked;
         
@@ -436,12 +440,17 @@ function calculateCosts() {
     const hoursVal = parseFloat(document.getElementById('calc-time-hours').value) || 0;
     const minutesVal = parseFloat(document.getElementById('calc-time-minutes').value) || 0;
     const prepTimeVal = parseFloat(document.getElementById('calc-prep-time').value) || 0;
+    const designVal = Math.max(0,Number(document.getElementById('calc-design').value)||0);
+    const extraVal = Math.max(0,Number(document.getElementById('calc-extra').value)||0);
     const postTimeVal = parseFloat(document.getElementById('calc-post-time').value) || 0;
     const postFixedVal = parseFloat(document.getElementById('calc-post-fixed').value) || 0;
     
     // New batch fields
     const qtyVal = Math.max(1, parseInt(document.getElementById('calc-qty').value) || 1);
-    const piecesBedVal = Math.max(1, parseInt(document.getElementById('calc-pieces-bed').value) || 1);
+    const bedInput = document.getElementById('calc-pieces-bed');
+    const single = document.getElementById('calc-time-mode').value === 'piece';
+    bedInput.disabled = single;
+    const piecesBedVal = single ? 1 : Math.max(1, parseInt(bedInput.value) || 1);
     const wasteBedVal = parseFloat(document.getElementById('calc-waste-bed').value) || 0;
     const timeModeVal = document.getElementById('calc-time-mode').value;
     
@@ -484,7 +493,7 @@ function calculateCosts() {
     const bedsNeeded = Math.ceil(qtyVal / piecesBedVal);
     
     // Filament used: piece weight * total qty + waste per bed * beds needed
-    const totalWeightVal = (weightVal * qtyVal) + (wasteBedVal * qtyVal / piecesBedVal);
+    const totalWeightVal = (weightVal + wasteBedVal) * qtyVal / piecesBedVal;
     const filamentCost = (totalWeightVal / filament.weight) * filament.price;
     
     // Printing Time calculation (Hours)
@@ -505,10 +514,10 @@ function calculateCosts() {
     const electricityCost = powerKw * totalPrintTimeInHours * state.settings.electricityCost;
     
     // Labor Cost (Prep/design is a fixed cost per project)
-    const laborCost = prepTimeVal * state.settings.laborRate;
+    const laborCost = (prepTimeVal + designVal) / 60 * state.settings.laborRate + postFixedVal + extraVal;
     
     // Post-processing Cost (Entered as total for the batch/project)
-    const postProcessCost = postFixedVal + (postTimeVal * state.settings.postLaborRate);
+    const postProcessCost = quoteAccessories.reduce((sum,a)=>sum+a.price*a.count,0)*qtyVal;
     
     // Subtotal (Production Cost)
     const subtotal = filamentCost + printerDeprCost + electricityCost + laborCost + postProcessCost;
@@ -532,6 +541,7 @@ function calculateCosts() {
         hoursVal,
         minutesVal,
         prepTimeVal,
+        designVal, extraVal, accessories: quoteAccessories.map(a=>({...a})),
         postTimeVal,
         postFixedVal,
         failMarginPct,
@@ -617,7 +627,7 @@ function buildCalculationWarnings({ printer, prepTimeVal, postTimeVal, postFixed
 
     if (state.settings.electricityCost <= 0) warnings.push('La electricidad no tiene costo cargado.');
     if (state.settings.laborRate <= 0 || prepTimeVal <= 0) warnings.push('La mano de obra de preparación está en cero o no cargada.');
-    if (state.settings.postLaborRate <= 0 || (postTimeVal <= 0 && postFixedVal <= 0)) warnings.push('El post-procesado está en cero o no cargado.');
+
 
     return warnings;
 }
@@ -679,6 +689,10 @@ function buildQuoteSnapshot() {
             timeModeVal: lastCalculatedData.timeModeVal,
             hoursVal: lastCalculatedData.hoursVal,
             minutesVal: lastCalculatedData.minutesVal,
+            schemaVersion: 2,
+            designVal: lastCalculatedData.designVal,
+            extraVal: lastCalculatedData.extraVal,
+            accessories: lastCalculatedData.accessories,
             prepTimeVal: lastCalculatedData.prepTimeVal,
             postTimeVal: lastCalculatedData.postTimeVal,
             postFixedVal: lastCalculatedData.postFixedVal,
@@ -732,14 +746,18 @@ function loadQuoteIntoCalculator(quote) {
     document.getElementById('calc-product-name').value = draft.productName || '';
     document.getElementById('calc-filament').value = draft.filamentId || document.getElementById('calc-filament').value;
     document.getElementById('calc-printer').value = draft.printerId || document.getElementById('calc-printer').value;
-    document.getElementById('calc-weight').value = draft.weightVal ?? 0;
+    document.getElementById('calc-weight').value = (draft.weightVal ?? 0) * (!draft.schemaVersion && draft.timeModeVal==='bed' ? (draft.piecesBedVal||1) : 1);
     document.getElementById('calc-qty').value = draft.qtyVal ?? 1;
     document.getElementById('calc-pieces-bed').value = draft.piecesBedVal ?? 1;
     document.getElementById('calc-waste-bed').value = draft.wasteBedVal ?? 0;
     document.getElementById('calc-time-mode').value = draft.timeModeVal || 'piece';
     document.getElementById('calc-time-hours').value = draft.hoursVal ?? 0;
     document.getElementById('calc-time-minutes').value = draft.minutesVal ?? 0;
-    document.getElementById('calc-prep-time').value = draft.prepTimeVal ?? 0;
+    document.getElementById('calc-prep-time').value = (draft.prepTimeVal ?? 0) * (draft.schemaVersion ? 1 : 60);
+    document.getElementById('calc-design').value = draft.designVal ?? 0;
+    document.getElementById('calc-extra').value = draft.extraVal ?? (!draft.schemaVersion ? (draft.postTimeVal||0)*state.settings.postLaborRate : 0);
+    quoteAccessories = Array.isArray(draft.accessories) ? draft.accessories.map(a=>({...a})) : [];
+    renderAccessories();
     document.getElementById('calc-post-time').value = draft.postTimeVal ?? 0;
     document.getElementById('calc-post-fixed').value = draft.postFixedVal ?? 0;
     document.getElementById('calc-margin-fail').value = draft.failMarginPct ?? state.settings.failMargin;
@@ -1319,8 +1337,8 @@ function exportToPDF() {
     const mTotal = Math.round((d.totalPrintTimeInHours - hTotal) * 60);
     document.getElementById('pdf-time').textContent = `${hTotal}h ${mTotal}m`;
     
-    document.getElementById('pdf-prep-time').textContent = formatWeight(d.prepTimeVal);
-    document.getElementById('pdf-post-time').textContent = formatWeight(d.postTimeVal);
+    document.getElementById('pdf-prep-time').textContent = formatWeight(d.prepTimeVal + d.designVal);
+    document.getElementById('pdf-post-time').textContent = formatCurrency(d.postProcessCost);
     document.getElementById('pdf-post-fixed').textContent = formatNumber(d.postFixedVal, 0);
     
     // Table content
@@ -1365,4 +1383,34 @@ function exportToPDF() {
         console.error('Error generating PDF:', err);
         alert('Error al generar el archivo PDF. Intente de nuevo.');
     });
+}
+
+let quoteAccessories = [];
+function initAccessories(){
+ const $=id=>document.getElementById(id);
+ $('accessory-add').onclick=()=>{const a=(state.accessories||[])[$('accessory-select').value];if(a){quoteAccessories.push({...a,count:1});renderAccessories();calculateCosts();}};
+ $('accessory-manual').onclick=()=>{quoteAccessories.push({name:'',price:0,count:1});renderAccessories();calculateCosts();};
+ $('accessory-new').onclick=()=>{(state.accessories ||= []).push({name:'Nuevo accesorio',price:0});saveState();renderAccessories();};
+ renderAccessories();
+}
+function renderAccessories(){
+ const $=id=>document.getElementById(id);
+ if(!$('accessory-rows'))return;
+ const catalog=state.accessories||[];
+ $('accessory-select').replaceChildren(new Option('Seleccionar accesorio',''),...catalog.map((a,i)=>new Option(a.name+' — '+formatCurrency(a.price),String(i))));
+ function rows(host,items,isCatalog){
+ host.replaceChildren();
+ items.forEach((a,i)=>{
+ const row=document.createElement('div');row.className='form-group';row.style.marginBottom='8px';
+ const name=document.createElement('input');name.type='text';name.value=a.name;name.placeholder='Descripción';name.setAttribute('aria-label','Descripción');
+ const price=document.createElement('input');price.type='number';price.min='0';price.step='any';price.value=a.price;price.setAttribute('aria-label','Precio unitario');price.placeholder='Precio';
+ const grid=document.createElement('div');grid.className='grid-2-col';grid.append(name,price);
+ const change=()=>{if(isCatalog){saveState();const opt=$('accessory-select').options[i+1];if(opt)opt.textContent=a.name+' — '+formatCurrency(a.price);}else calculateCosts();};
+ name.oninput=()=>{a.name=name.value;change();};price.oninput=()=>{a.price=Math.max(0,Number(price.value)||0);change();};
+ row.append(grid);
+ if(!isCatalog){const count=document.createElement('input');count.type='number';count.min='0';count.step='any';count.value=a.count;count.setAttribute('aria-label','Cantidad por pieza');count.oninput=()=>{a.count=Math.max(0,Number(count.value)||0);change();};const label=document.createElement('label');label.textContent='Cantidad por pieza';label.append(count);row.append(label);}
+ const del=document.createElement('button');del.type='button';del.textContent='Eliminar';del.onclick=()=>{items.splice(i,1);if(isCatalog)saveState();renderAccessories();calculateCosts();};row.append(del);host.append(row);
+ });
+ }
+ rows($('accessory-rows'),quoteAccessories,false);rows($('accessory-catalog'),catalog,true);
 }
