@@ -515,7 +515,7 @@ function calculateCosts() {
     const electricityCost = powerKw * totalPrintTimeInHours * state.settings.electricityCost;
     
     // Labor Cost (Prep/design is a fixed cost per project)
-    const laborCost = (prepTimeVal + designVal) / 60 * state.settings.laborRate + postFixedVal + extraVal;
+    const laborCost = prepTimeVal + designVal + postFixedVal + extraVal;
     
     // Post-processing Cost (Entered as total for the batch/project)
     const postProcessCost = quoteAccessories.reduce((sum,a)=>sum+a.price*a.count,0)*qtyVal;
@@ -627,7 +627,7 @@ function buildCalculationWarnings({ printer, prepTimeVal, postTimeVal, postFixed
     }
 
     if (state.settings.electricityCost <= 0) warnings.push('La electricidad no tiene costo cargado.');
-    if (state.settings.laborRate <= 0 || prepTimeVal <= 0) warnings.push('La mano de obra de preparación está en cero o no cargada.');
+
 
 
     return warnings;
@@ -690,7 +690,7 @@ function buildQuoteSnapshot() {
             timeModeVal: lastCalculatedData.timeModeVal,
             hoursVal: lastCalculatedData.hoursVal,
             minutesVal: lastCalculatedData.minutesVal,
-            schemaVersion: 2,
+            schemaVersion: 3,
             designVal: lastCalculatedData.designVal,
             extraVal: lastCalculatedData.extraVal,
             accessories: lastCalculatedData.accessories,
@@ -754,8 +754,8 @@ function loadQuoteIntoCalculator(quote) {
     document.getElementById('calc-time-mode').value = draft.timeModeVal || 'piece';
     document.getElementById('calc-time-hours').value = draft.hoursVal ?? 0;
     document.getElementById('calc-time-minutes').value = draft.minutesVal ?? 0;
-    document.getElementById('calc-prep-time').value = (draft.prepTimeVal ?? 0) * (draft.schemaVersion ? 1 : 60);
-    document.getElementById('calc-design').value = draft.designVal ?? 0;
+    document.getElementById('calc-prep-time').value = (draft.prepTimeVal ?? 0) * (draft.schemaVersion >= 3 ? 1 : state.settings.laborRate / (draft.schemaVersion ? 60 : 1));
+    document.getElementById('calc-design').value = (draft.designVal ?? 0) * (draft.schemaVersion >= 3 ? 1 : state.settings.laborRate / 60);
     document.getElementById('calc-extra').value = draft.extraVal ?? (!draft.schemaVersion ? (draft.postTimeVal||0)*state.settings.postLaborRate : 0);
     quoteAccessories = Array.isArray(draft.accessories) ? draft.accessories.map(a=>({...a})) : [];
     renderAccessories();
@@ -1340,7 +1340,7 @@ function exportToPDF() {
     const mTotal = Math.round((d.totalPrintTimeInHours - hTotal) * 60);
     document.getElementById('pdf-time').textContent = `${hTotal}h ${mTotal}m`;
     
-    document.getElementById('pdf-prep-time').textContent = formatWeight(d.prepTimeVal + d.designVal);
+    document.getElementById('pdf-prep-time').textContent = formatDepreciation(d.prepTimeVal + d.designVal);
     document.getElementById('pdf-post-time').textContent = formatCurrency(d.postProcessCost);
     document.getElementById('pdf-post-fixed').textContent = formatNumber(d.postFixedVal, 0);
     
