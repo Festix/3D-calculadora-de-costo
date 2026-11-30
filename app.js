@@ -451,6 +451,10 @@ function calculateCosts() {
     const bedInput = document.getElementById('calc-pieces-bed');
     const single = document.getElementById('calc-time-mode').value === 'piece';
     bedInput.disabled = single;
+    document.getElementById('calc-pieces-bed-group').style.display = single ? 'none' : '';
+    document.querySelector('label[for="calc-weight"]').textContent = single ? 'Peso neto de la pieza' : 'Peso neto de todas las piezas de la cama';
+    document.querySelector('label[for="calc-waste-bed"]').textContent = single ? 'Desperdicio de impresión' : 'Desperdicio por cama';
+    document.getElementById('calc-time-label').textContent = single ? 'Tiempo de impresión de una pieza' : 'Tiempo de impresión de la cama completa';
     const piecesBedVal = single ? 1 : Math.max(1, parseInt(bedInput.value) || 1);
     const wasteBedVal = parseFloat(document.getElementById('calc-waste-bed').value) || 0;
     const timeModeVal = document.getElementById('calc-time-mode').value;
