@@ -419,7 +419,7 @@ function populateDropdowns() {
     state.filaments.forEach(fil => {
         const opt = document.createElement('option');
         opt.value = fil.id;
-        opt.textContent = `${fil.name} (${fil.type}) - ${formatCurrency(fil.price)}/kg`;
+        opt.textContent = `${fil.name} (${fil.type}) - ${formatCurrency(fil.price * 1000 / fil.weight)}/kg`;
         filamentSelect.appendChild(opt);
     });
     
@@ -788,14 +788,14 @@ function loadQuoteIntoCalculator(quote) {
     document.getElementById('calc-prep-time').value = draft.prepTimeVal ?? 0;
     document.getElementById('calc-design').value = draft.designVal ?? 0;
     document.getElementById('calc-extra').value = draft.extraVal ?? 0;
-    quoteAccessories = Array.isArray(draft.accessories) ? draft.accessories.map(a=>({...a})) : [];
+    quoteAccessories = Array.isArray(draft.accessories) ? draft.accessories.map(a=>{const current=a.catalogName ? state.accessories.find(x=>x.name===a.catalogName) : null;return {...a,price:current?current.price:a.price};}) : [];
     renderAccessories();
     document.getElementById('calc-post-time').value = draft.postTimeVal ?? 0;
     document.getElementById('calc-post-fixed').value = draft.postFixedVal ?? 0;
-    document.getElementById('calc-margin-fail').value = draft.failMarginPct ?? state.settings.failMargin;
-    document.getElementById('val-margin-fail').textContent = draft.failMarginPct ?? state.settings.failMargin;
-    document.getElementById('calc-margin-profit').value = draft.profitMarginPct ?? state.settings.profitMargin;
-    document.getElementById('val-margin-profit').textContent = draft.profitMarginPct ?? state.settings.profitMargin;
+    document.getElementById('calc-margin-fail').value = state.settings.failMargin;
+    document.getElementById('val-margin-fail').textContent = state.settings.failMargin;
+    document.getElementById('calc-margin-profit').value = state.settings.profitMargin;
+    document.getElementById('val-margin-profit').textContent = state.settings.profitMargin;
 
     updateSaveQuoteButton();
     activateTab('tab-calculator');
@@ -1487,7 +1487,7 @@ async function getReferenceImage() {
 let quoteAccessories = [];
 function initAccessories(){
  const $=id=>document.getElementById(id);
- $('accessory-add').onclick=()=>{const selected=$('accessory-select').value; const a=selected===''?null:(state.accessories||[])[Number(selected)];if(a){quoteAccessories.push({...a,count:1});renderAccessories();calculateCosts();}};
+ $('accessory-add').onclick=()=>{const selected=$('accessory-select').value; const a=selected===''?null:(state.accessories||[])[Number(selected)];if(a){quoteAccessories.push({...a,catalogName:a.name,count:1});renderAccessories();calculateCosts();}};
  $('accessory-manual').onclick=()=>{quoteAccessories.push({name:'',price:0,count:1});renderAccessories();calculateCosts();};
  let editing = null;
  const modal=$('modal-accessory'), form=$('modal-accessory-form');
@@ -1520,7 +1520,7 @@ function renderAccessories(){
  const price=document.createElement('input');price.type='number';price.min='0';price.step='any';price.value=a.price;price.setAttribute('aria-label','Precio unitario');price.placeholder='Precio';
  const grid=document.createElement('div');grid.className='grid-2-col';grid.append(name,price);
  const change=()=>{if(isCatalog){saveState();const opt=$('accessory-select').options[i+1];if(opt)opt.textContent=a.name+' — '+formatCurrency(a.price);}else calculateCosts();};
- name.oninput=()=>{a.name=name.value;change();};price.oninput=()=>{a.price=Math.max(0,Number(price.value)||0);change();};
+ name.oninput=()=>{a.name=name.value;change();};price.oninput=()=>{a.price=Math.max(0,Number(price.value)||0);if(!isCatalog)delete a.catalogName;change();};
  row.append(grid);
  if(!isCatalog){const count=document.createElement('input');count.type='number';count.min='0';count.step='any';count.value=a.count;count.setAttribute('aria-label','Cantidad por pieza');count.oninput=()=>{a.count=Math.max(0,Number(count.value)||0);change();};const label=document.createElement('label');label.textContent='Cantidad por pieza';label.append(count);row.append(label);}
  const del=document.createElement('button');del.type='button';del.className='btn btn-secondary';del.textContent='Eliminar';del.onclick=()=>{items.splice(i,1);if(isCatalog)saveState();renderAccessories();calculateCosts();};row.append(del);host.append(row);
