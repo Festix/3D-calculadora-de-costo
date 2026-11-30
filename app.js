@@ -752,6 +752,7 @@ function saveCurrentQuote() {
 
 function loadQuoteIntoCalculator(quote) {
     if (!quote) return;
+    document.getElementById('quote-reference-image').value = '';
 
     currentHistoryId = quote.id;
     const draft = quote.draft || {};
@@ -1381,8 +1382,8 @@ async function exportToPDF() {
         if(boxY>237) throw new Error('La ficha excede el espacio de una hoja.');
         doc.setFillColor('#eef2ff');doc.roundedRect(16,boxY,178,36,3,3,'F');
         font(10,true,muted);doc.text('PRECIO UNITARIO',23,boxY+10);doc.text('PRECIO TOTAL',187,boxY+10,{align:'right'});
-        font(16,true,accent);doc.text(money(d.unitPrice),23,boxY+24);
-        font(21,true,accent);doc.text(money(d.totalPrice),187,boxY+24,{align:'right'});
+        const price=(value,x,width,size,align)=>{for(let n=size;n>=9;n--){font(n,true,accent);if(doc.getTextWidth(money(value))<=width){doc.text(money(value),x,boxY+24,{align});return;}}throw new Error('Importe demasiado largo para la ficha.');};
+        price(d.unitPrice,23,78,16,'left'); price(d.totalPrice,187,82,21,'right');
         doc.setDrawColor('#d7deea');doc.line(16,282,194,282);
         font(9,false,muted);doc.text('Cotización comercial · Importes en pesos argentinos',16,288);
         doc.text('1 / 1',194,288,{align:'right'});
