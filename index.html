@@ -75,7 +75,22 @@
                                     Ayuda
                                 </label>
                             </div>
-                        <form id="calc-form">
+                        <div class="calc-section calc-section-setup">
+<h3 class="form-section-divider">Importar desde Bambu Studio</h3>
+<div class="form-group quote-image-field"><label for="bambu-file">Archivo laminado (.gcode.3mf)</label><input type="file" id="bambu-file" accept=".3mf"><small>Opcional. El archivo se procesa localmente. También podés cargar los datos manualmente.</small><p id="bambu-status" role="status"></p></div>
+</div>
+<dialog id="bambu-dialog" class="project-preview-dialog" style="width:min(92vw,540px);max-height:85vh;overflow:auto">
+<h3 class="section-title">Confirmar datos de impresión</h3>
+<div class="form-group"><label for="bambu-plate">Cama laminada</label><select id="bambu-plate"></select></div>
+<p id="bambu-summary"></p>
+<div class="form-group"><label for="bambu-units">Unidades comerciales por cama</label><input type="number" id="bambu-units" min="1" step="1"></div>
+<p id="bambu-warning" role="status"></p>
+<div class="form-group"><label for="bambu-image">Imagen de referencia</label><select id="bambu-image"></select></div>
+<p>El peso importado incluye el desperdicio informado por el laminador. No se suma nuevamente.</p>
+<button type="button" class="btn btn-secondary" id="bambu-cancel">Cancelar</button>
+<button type="button" class="btn btn-primary" id="bambu-apply">Aplicar datos</button>
+</dialog>
+<form id="calc-form">
 <section class="calc-section calc-section-setup" aria-labelledby="heading-setup"><h3 class="form-section-divider" id="heading-setup"><span class="section-number">01</span> Datos del proyecto</h3>
                             <div class="project-identity-grid"><div class="form-group" data-help="Nombre opcional para identificar la cotización guardada en el historial.">
                                 <label for="calc-product-name">Nombre del Producto</label>
