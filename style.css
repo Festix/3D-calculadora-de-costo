@@ -1590,3 +1590,37 @@ html[data-theme="light"] .calc-section-accessories { --group-accent: #6d28d9; }
     .calc-section > .grid-2-col:last-child > .form-group:not(:last-child) { margin-bottom: 16px; }
     .calc-section-accessories > .btn { width: 100%; }
 }
+
+/* Reference image: native accessible file input, styled as the app controls. */
+.quote-image-field input[type="file"] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--border-radius-sm);
+    background: var(--input-bg);
+    color: var(--text-main);
+    font: 500 13px var(--font-sans);
+}
+.quote-image-field input[type="file"]::file-selector-button {
+    font: 600 13px var(--font-sans);
+    color: #fff;
+    background: var(--primary-gradient);
+    border: 0;
+    border-radius: var(--border-radius-sm);
+    padding: 10px 12px;
+    margin-right: 10px;
+    cursor: pointer;
+}
+.quote-image-field input[type="file"]:focus-visible {
+    outline: 2px solid var(--input-focus);
+    outline-offset: 2px;
+}
+.quote-image-field small {
+    display: block;
+    margin-top: 9px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
