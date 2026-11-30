@@ -11,7 +11,7 @@
     <!-- styles.css -->
     <link rel="stylesheet" href="style.css">
     <!-- jsPDF: direct vector export -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+
 </head>
 <body>
     <div class="app-container">
@@ -131,7 +131,7 @@
 <button type="button" class="btn btn-secondary" id="accessory-manual">Agregar manualmente</button>
 
 </section>
-<div class="form-group quote-image-field"><label for="quote-reference-image">Imagen de referencia para el PDF (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>Solo se utiliza en la ficha exportada; no se guarda en el historial.</small></div>
+<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">06</span> Imagen de referencia</h3><div class="form-group quote-image-field"><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se incluye en el PDF, no en el historial.</small></div></section>
 <input type="hidden" id="calc-post-time" value="0">
 </form>
                     </section>
