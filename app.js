@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
     electricityCost: 80.00,     // Pesos per kWh
     laborRate: 4500.00,         // Pesos per hour (prep)
     postLaborRate: 5000.00,     // Pesos per hour (post-processing)
+    accessoryFailMargin: 0,
     failMargin: 10,            // % default fail rate
     profitMargin: 200          // % default profit markup
 };
@@ -50,12 +51,13 @@ let state = {
 // FORMATTING HELPERS
 // ==========================================================================
 
+function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 function formatNumber(val, decimals = 0) {
     return Intl.NumberFormat('es-AR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(val);
 }
 
 function formatCurrency(val) {
-    return '$ ' + formatNumber(Math.round(val), 0);
+    return '$ ' + Intl.NumberFormat('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2}).format(val);
 }
 
 function formatDepreciation(val) {
@@ -63,7 +65,7 @@ function formatDepreciation(val) {
 }
 
 function formatWeight(val) {
-    return Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(val);
+    return Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(val);
 }
 
 function formatDateTimeShort(value) {
@@ -136,8 +138,7 @@ function normalizeSettings(settings) {
 
     return {
         electricityCost: Math.max(0, toNumber(source.electricityCost, DEFAULT_SETTINGS.electricityCost)),
-        laborRate: Math.max(0, toNumber(source.laborRate, DEFAULT_SETTINGS.laborRate)),
-        postLaborRate: Math.max(0, toNumber(source.postLaborRate, DEFAULT_SETTINGS.postLaborRate)),
+        accessoryFailMargin: Math.min(100, Math.max(0, toNumber(source.accessoryFailMargin, DEFAULT_SETTINGS.accessoryFailMargin))),
         failMargin: Math.max(0, toNumber(source.failMargin, DEFAULT_SETTINGS.failMargin)),
         profitMargin: Math.max(0, toNumber(source.profitMargin, DEFAULT_SETTINGS.profitMargin))
     };
@@ -158,8 +159,10 @@ function normalizeHistoryItem(item, index) {
         name,
         createdAt,
         updatedAt,
-        draft: item.draft && typeof item.draft === 'object' ? item.draft : {},
-        result: item.result && typeof item.result === 'object' ? item.result : {}
+        draft: item.draft && typeof item.draft === 'object' ? {...item.draft} : {},
+        referenceImage: validReferenceImage(item.referenceImage) ? item.referenceImage : null,
+        result: item.result && typeof item.result === 'object' ? item.result : {},
+        portable: item.portable && typeof item.portable === 'object' ? item.portable : null
     };
 }
 
@@ -171,6 +174,18 @@ function normalizeUI(ui) {
     };
 }
 
+function migrateQuote(item, settings) {
+    const d = item.draft;
+    if ((d.schemaVersion || 0) >= 3) return item;
+    const labor = toNumber(settings?.laborRate, DEFAULT_SETTINGS.laborRate);
+    const post = toNumber(settings?.postLaborRate, DEFAULT_SETTINGS.postLaborRate);
+    if (!d.schemaVersion && d.timeModeVal === 'bed') d.weightVal = toNumber(d.weightVal) * (d.piecesBedVal || 1);
+    d.prepTimeVal = toNumber(d.prepTimeVal) * labor / (d.schemaVersion ? 60 : 1);
+    d.designVal = toNumber(d.designVal) * labor / 60;
+    d.extraVal = d.extraVal ?? (!d.schemaVersion ? toNumber(d.postTimeVal)*post : 0);
+    d.schemaVersion = 3;
+    return item;
+}
 function normalizeState(rawState) {
     const source = rawState && typeof rawState === 'object' ? rawState : {};
     const filaments = Array.isArray(source.filaments) ? source.filaments.map(normalizeFilament).filter(Boolean) : [];
@@ -182,7 +197,8 @@ function normalizeState(rawState) {
         filaments: filaments.length > 0 ? filaments : cloneDefaultFilaments(),
         printers: printers.length > 0 ? printers : cloneDefaultPrinters(),
         settings: normalizeSettings(source.settings),
-        history: history.slice(0, 50),
+        history: history.map(item => migrateQuote(item, source.settings)),
+        accessories: Array.isArray(source.accessories) ? source.accessories.filter(a=>a && typeof a.name==='string').map(a=>({name:a.name,price:Math.max(0,toNumber(a.price))})) : [],
         ui: normalizeUI(source.ui)
     };
 }
@@ -203,7 +219,9 @@ function loadState() {
         saveState();
     } catch (e) {
         console.error('Error loading localStorage state. Seeding defaults.', e);
-        seedDatabase();
+        // Do not overwrite potentially recoverable user data when storage is corrupted or inaccessible.
+        state = {filaments:[],printers:[],settings:cloneDefaultSettings(),history:[],accessories:[],ui:cloneDefaultUI()};
+        alert('No se pudieron leer los datos guardados. No se sobrescribieron. Exportá o recuperá tus datos antes de continuar.');
     }
 }
 
@@ -228,6 +246,7 @@ function seedDatabase() {
         printers: cloneDefaultPrinters(),
         settings: cloneDefaultSettings(),
         history: [],
+        accessories: [],
         ui: cloneDefaultUI()
     };
     saveState();
@@ -242,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initTabs();
     initCalculatorForm();
+    initAccessories();
     initSettingsForm();
     initModals();
     initHistoryAndBackup();
@@ -301,6 +321,7 @@ function initTabs() {
             calculateCosts();
         }
 
+        if (targetTab === 'tab-accessories') renderAccessories();
         if (targetTab === 'tab-history') {
             renderHistoryList();
         }
@@ -363,6 +384,8 @@ function initCalculatorForm() {
     // Reset button
     resetBtn.addEventListener('click', () => {
         form.reset();
+        restoredReferenceImage = null; updateReferencePreview();
+        quoteAccessories=[]; renderAccessories();
         currentHistoryId = null;
         state.ui.calculatorHelpVisible = helpToggle.checked;
         
@@ -375,6 +398,16 @@ function initCalculatorForm() {
         calculateCosts();
     });
     
+    document.getElementById('quote-reference-image').addEventListener('change', () => { restoredReferenceImage = null; updateReferencePreview(); });
+    document.getElementById('quote-image-remove').addEventListener('click', () => { document.getElementById('quote-reference-image').value=''; restoredReferenceImage=null; updateReferencePreview(); });
+    document.getElementById('calc-product-name').addEventListener('input',updatePreviewName);
+    const previewDialog=document.getElementById('project-preview-dialog');
+    document.getElementById('project-preview-open').addEventListener('click',()=>{
+        const src=document.getElementById('project-preview-image').getAttribute('src');
+        if(src){document.getElementById('project-preview-large').src=src;previewDialog.showModal();}
+    });
+    document.getElementById('project-preview-close').addEventListener('click',()=>previewDialog.close());
+    previewDialog.addEventListener('click',e=>{if(e.target===previewDialog)previewDialog.close();});
     saveQuoteBtn.addEventListener('click', saveCurrentQuote);
     // Export PDF button
     exportBtn.addEventListener('click', exportToPDF);
@@ -398,7 +431,7 @@ function populateDropdowns() {
     state.filaments.forEach(fil => {
         const opt = document.createElement('option');
         opt.value = fil.id;
-        opt.textContent = `${fil.name} (${fil.type}) - ${formatCurrency(fil.price)}/kg`;
+        opt.textContent = `${fil.name} (${fil.type}) - ${formatCurrency(fil.price * 1000 / fil.weight)}/kg`;
         filamentSelect.appendChild(opt);
     });
     
@@ -431,22 +464,32 @@ let currentHistoryId = null;
 function calculateCosts() {
     const productNameInput = document.getElementById('calc-product-name').value.trim();
     const filamentId = document.getElementById('calc-filament').value;
-    const weightVal = parseFloat(document.getElementById('calc-weight').value) || 0;
+    const weightVal = Math.max(0, toNumber(document.getElementById('calc-weight').value));
     const printerId = document.getElementById('calc-printer').value;
-    const hoursVal = parseFloat(document.getElementById('calc-time-hours').value) || 0;
-    const minutesVal = parseFloat(document.getElementById('calc-time-minutes').value) || 0;
-    const prepTimeVal = parseFloat(document.getElementById('calc-prep-time').value) || 0;
-    const postTimeVal = parseFloat(document.getElementById('calc-post-time').value) || 0;
-    const postFixedVal = parseFloat(document.getElementById('calc-post-fixed').value) || 0;
+    const hoursVal = Math.max(0, toNumber(document.getElementById('calc-time-hours').value));
+    const minutesVal = Math.max(0, toNumber(document.getElementById('calc-time-minutes').value));
+    const prepTimeVal = Math.max(0, toNumber(document.getElementById('calc-prep-time').value));
+    const designVal = Math.max(0,toNumber(document.getElementById('calc-design').value));
+    const extraVal = Math.max(0,toNumber(document.getElementById('calc-extra').value));
+    const postTimeVal = Math.max(0, toNumber(document.getElementById('calc-post-time').value));
+    const postFixedVal = Math.max(0, toNumber(document.getElementById('calc-post-fixed').value));
     
     // New batch fields
     const qtyVal = Math.max(1, parseInt(document.getElementById('calc-qty').value) || 1);
-    const piecesBedVal = Math.max(1, parseInt(document.getElementById('calc-pieces-bed').value) || 1);
-    const wasteBedVal = parseFloat(document.getElementById('calc-waste-bed').value) || 0;
+    const bedInput = document.getElementById('calc-pieces-bed');
+    const single = document.getElementById('calc-time-mode').value === 'piece';
+    bedInput.disabled = single;
+    document.getElementById('calc-pieces-bed-group').style.display = single ? 'none' : '';
+    document.querySelector('label[for="calc-weight"]').textContent = single ? 'Peso neto de la pieza' : 'Peso neto de todas las piezas de la cama';
+    document.querySelector('label[for="calc-waste-bed"]').textContent = single ? 'Desperdicio de impresión' : 'Desperdicio por cama';
+    document.getElementById('calc-time-label').textContent = single ? 'Tiempo de impresión de una pieza' : 'Tiempo de impresión de la cama completa';
+    const piecesBedVal = single ? 1 : Math.max(1, parseInt(bedInput.value) || 1);
+    const wasteBedVal = Math.max(0, toNumber(document.getElementById('calc-waste-bed').value));
     const timeModeVal = document.getElementById('calc-time-mode').value;
     
-    const failMarginPct = parseFloat(document.getElementById('calc-margin-fail').value) || 0;
-    const profitMarginPct = parseFloat(document.getElementById('calc-margin-profit').value) || 0;
+    const failMarginPct = Math.max(0, toNumber(document.getElementById('calc-margin-fail').value));
+    const accessoryFailMarginPct = Math.max(0,toNumber(state.settings.accessoryFailMargin));
+    const profitMarginPct = Math.max(0, toNumber(document.getElementById('calc-margin-profit').value));
     
     const existingQuote = currentHistoryId ? state.history.find(item => item.id === currentHistoryId) : null;
     const productName = productNameInput || (existingQuote && existingQuote.name) || '';
@@ -467,6 +510,7 @@ function calculateCosts() {
             postProcessCost: 0,
             subtotal: 0,
             failCost: 0,
+            accessoryFailCost: 0,
             profitMarkup: 0,
             totalPrice: 0,
             unitPrice: 0,
@@ -484,7 +528,7 @@ function calculateCosts() {
     const bedsNeeded = Math.ceil(qtyVal / piecesBedVal);
     
     // Filament used: piece weight * total qty + waste per bed * beds needed
-    const totalWeightVal = (weightVal * qtyVal) + (wasteBedVal * bedsNeeded);
+    const totalWeightVal = (weightVal + wasteBedVal) * qtyVal / piecesBedVal;
     const filamentCost = (totalWeightVal / filament.weight) * filament.price;
     
     // Printing Time calculation (Hours)
@@ -493,7 +537,7 @@ function calculateCosts() {
     if (timeModeVal === 'piece') {
         totalPrintTimeInHours = printTimeInHours * qtyVal;
     } else { // 'bed'
-        totalPrintTimeInHours = printTimeInHours * bedsNeeded;
+        totalPrintTimeInHours = printTimeInHours * qtyVal / piecesBedVal;
     }
     
     // Printer wear & depreciation
@@ -505,20 +549,21 @@ function calculateCosts() {
     const electricityCost = powerKw * totalPrintTimeInHours * state.settings.electricityCost;
     
     // Labor Cost (Prep/design is a fixed cost per project)
-    const laborCost = prepTimeVal * state.settings.laborRate;
+    const laborCost = prepTimeVal + designVal + postFixedVal + extraVal;
     
     // Post-processing Cost (Entered as total for the batch/project)
-    const postProcessCost = postFixedVal + (postTimeVal * state.settings.postLaborRate);
+    const postProcessCost = quoteAccessories.reduce((sum,a)=>sum+Math.max(0,toNumber(a.price))*Math.max(0,toNumber(a.count)),0)*qtyVal;
     
     // Subtotal (Production Cost)
     const subtotal = filamentCost + printerDeprCost + electricityCost + laborCost + postProcessCost;
     
     // Margins
-    const failCost = subtotal * (failMarginPct / 100);
-    const profitMarkup = (subtotal + failCost) * (profitMarginPct / 100);
+    const failCost = (filamentCost + printerDeprCost + electricityCost) * (failMarginPct / 100);
+    const accessoryFailCost = postProcessCost * accessoryFailMarginPct / 100;
+    const profitMarkup = (filamentCost + printerDeprCost + electricityCost + failCost) * (profitMarginPct / 100);
 
     // Suggested Retail Price (round once at the end to preserve pricing semantics)
-    const totalPrice = Math.round(subtotal + failCost + profitMarkup);
+    const totalPrice = subtotal + failCost + accessoryFailCost + profitMarkup;
     const unitPrice = totalPrice / qtyVal;
     const profitPerUnit = profitMarkup / qtyVal;
     
@@ -532,9 +577,10 @@ function calculateCosts() {
         hoursVal,
         minutesVal,
         prepTimeVal,
+        designVal, extraVal, accessories: quoteAccessories.map(a=>({...a})),
         postTimeVal,
         postFixedVal,
-        failMarginPct,
+        failMarginPct, accessoryFailMarginPct,
         profitMarginPct,
         qtyVal,
         piecesBedVal,
@@ -548,7 +594,7 @@ function calculateCosts() {
         laborCost,
         postProcessCost,
         subtotal,
-        failCost,
+        failCost, accessoryFailCost,
         profitMarkup,
         totalPrice,
         unitPrice,
@@ -570,6 +616,7 @@ function updateResultsDOM(data) {
     document.getElementById('res-total').textContent = formatCurrency(data.totalPrice);
     document.getElementById('res-subtotal').textContent = formatCurrency(data.subtotal);
     document.getElementById('res-falla-cost').textContent = formatCurrency(data.failCost);
+    document.getElementById('res-accessory-fail').textContent = formatCurrency(data.accessoryFailCost || 0);
     document.getElementById('res-ganancia-cost').textContent = formatCurrency(data.profitMarkup);
     document.getElementById('res-ganancia-unit').textContent = formatCurrency(data.profitPerUnit);
     
@@ -616,8 +663,8 @@ function buildCalculationWarnings({ printer, prepTimeVal, postTimeVal, postFixed
     }
 
     if (state.settings.electricityCost <= 0) warnings.push('La electricidad no tiene costo cargado.');
-    if (state.settings.laborRate <= 0 || prepTimeVal <= 0) warnings.push('La mano de obra de preparación está en cero o no cargada.');
-    if (state.settings.postLaborRate <= 0 || (postTimeVal <= 0 && postFixedVal <= 0)) warnings.push('El post-procesado está en cero o no cargado.');
+
+
 
     return warnings;
 }
@@ -679,17 +726,24 @@ function buildQuoteSnapshot() {
             timeModeVal: lastCalculatedData.timeModeVal,
             hoursVal: lastCalculatedData.hoursVal,
             minutesVal: lastCalculatedData.minutesVal,
+            schemaVersion: 3,
+            designVal: lastCalculatedData.designVal,
+            extraVal: lastCalculatedData.extraVal,
+            accessories: lastCalculatedData.accessories,
             prepTimeVal: lastCalculatedData.prepTimeVal,
             postTimeVal: lastCalculatedData.postTimeVal,
             postFixedVal: lastCalculatedData.postFixedVal,
             failMarginPct: lastCalculatedData.failMarginPct,
+            accessoryFailMarginPct: lastCalculatedData.accessoryFailMarginPct,
             profitMarginPct: lastCalculatedData.profitMarginPct
         },
+        portable: null,
         result: {
             totalPrice: lastCalculatedData.totalPrice,
             unitPrice: lastCalculatedData.unitPrice,
             subtotal: lastCalculatedData.subtotal,
             failCost: lastCalculatedData.failCost,
+            accessoryFailCost: lastCalculatedData.accessoryFailCost,
             profitMarkup: lastCalculatedData.profitMarkup,
             laborCost: lastCalculatedData.laborCost,
             postProcessCost: lastCalculatedData.postProcessCost,
@@ -700,13 +754,15 @@ function buildQuoteSnapshot() {
     };
 }
 
-function saveCurrentQuote() {
+async function saveCurrentQuote() {
     const snapshot = buildQuoteSnapshot();
     if (!snapshot) {
         alert('Primero calcula una cotización para poder guardarla.');
         return;
     }
 
+    try { snapshot.referenceImage = await getReferenceImage(); } catch(err) { alert('No se pudo procesar la imagen.'); return; }
+    const previous = state.history.slice();
     const existingIndex = state.history.findIndex(item => item.id === snapshot.id);
     if (existingIndex !== -1) {
         state.history[existingIndex] = { ...state.history[existingIndex], ...snapshot };
@@ -715,9 +771,9 @@ function saveCurrentQuote() {
     }
 
     state.history.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt) || a.name.localeCompare(b.name));
-    state.history = state.history.slice(0, 50);
+
+    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state)); } catch(err) { state.history = previous; alert('No hay espacio suficiente para guardar el proyecto. Exportá un respaldo o reducí la imagen.'); return; }
     currentHistoryId = snapshot.id;
-    saveState();
     updateSaveQuoteButton();
     renderHistoryList();
     alert('Cotización guardada.');
@@ -725,7 +781,10 @@ function saveCurrentQuote() {
 
 function loadQuoteIntoCalculator(quote) {
     if (!quote) return;
-
+    if (quote.portable && !confirm('Proyecto importado: precio original '+formatCurrency(quote.result.totalPrice || 0)+'.\n\nSi continuás, se recalculará con los recursos de este dispositivo. ¿Querés recalcular ahora?')) return;
+    document.getElementById('quote-reference-image').value = '';
+    restoredReferenceImage = quote.referenceImage || null;
+    updateReferencePreview();
     currentHistoryId = quote.id;
     const draft = quote.draft || {};
 
@@ -740,12 +799,16 @@ function loadQuoteIntoCalculator(quote) {
     document.getElementById('calc-time-hours').value = draft.hoursVal ?? 0;
     document.getElementById('calc-time-minutes').value = draft.minutesVal ?? 0;
     document.getElementById('calc-prep-time').value = draft.prepTimeVal ?? 0;
+    document.getElementById('calc-design').value = draft.designVal ?? 0;
+    document.getElementById('calc-extra').value = draft.extraVal ?? 0;
+    quoteAccessories = Array.isArray(draft.accessories) ? draft.accessories.map(a=>{const current=a.catalogName ? state.accessories.find(x=>x.name===a.catalogName) : null;return {...a,price:current?current.price:a.price};}) : [];
+    renderAccessories();
     document.getElementById('calc-post-time').value = draft.postTimeVal ?? 0;
     document.getElementById('calc-post-fixed').value = draft.postFixedVal ?? 0;
-    document.getElementById('calc-margin-fail').value = draft.failMarginPct ?? state.settings.failMargin;
-    document.getElementById('val-margin-fail').textContent = draft.failMarginPct ?? state.settings.failMargin;
-    document.getElementById('calc-margin-profit').value = draft.profitMarginPct ?? state.settings.profitMargin;
-    document.getElementById('val-margin-profit').textContent = draft.profitMarginPct ?? state.settings.profitMargin;
+    document.getElementById('calc-margin-fail').value = state.settings.failMargin;
+    document.getElementById('val-margin-fail').textContent = state.settings.failMargin;
+    document.getElementById('calc-margin-profit').value = state.settings.profitMargin;
+    document.getElementById('val-margin-profit').textContent = state.settings.profitMargin;
 
     updateSaveQuoteButton();
     activateTab('tab-calculator');
@@ -788,17 +851,18 @@ function renderHistoryList() {
 
     const items = [...state.history].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt) || a.name.localeCompare(b.name));
     container.innerHTML = items.map(item => `
-        <article class="card glass history-item ${currentHistoryId === item.id ? 'active' : ''}" data-id="${item.id}">
+        <article class="card glass history-item ${currentHistoryId === item.id ? 'active' : ''}" data-id="${escapeHtml(item.id)}">
             <div class="history-item-main">
                 <div>
-                    <h3>${item.name}</h3>
+                    <h3>${escapeHtml(item.name)}</h3>
                     <p>${formatDateTimeShort(item.updatedAt)}</p>
                 </div>
                 <div class="history-item-total">${formatCurrency(item.result.totalPrice || 0)}</div>
             </div>
             <div class="history-item-actions">
-                <button type="button" class="btn btn-secondary history-open-btn" data-id="${item.id}">Abrir</button>
-                <button type="button" class="btn btn-danger history-delete-btn" data-id="${item.id}">Borrar</button>
+                <button type="button" class="btn btn-secondary history-open-btn" data-id="${escapeHtml(item.id)}">Abrir</button>
+                <button type="button" class="btn btn-secondary history-export-btn" data-id="${escapeHtml(item.id)}">Exportar proyecto</button>
+                <button type="button" class="btn btn-danger history-delete-btn" data-id="${escapeHtml(item.id)}">Borrar</button>
             </div>
         </article>
     `).join('');
@@ -818,6 +882,9 @@ function renderHistoryList() {
         });
     });
 
+    container.querySelectorAll('.history-export-btn').forEach(btn => {
+        btn.addEventListener('click', () => exportIndividualProject(btn.getAttribute('data-id')));
+    });
     container.querySelectorAll('.history-delete-btn').forEach(btn => {
         btn.addEventListener('click', () => deleteHistoryQuote(btn.getAttribute('data-id')));
     });
@@ -835,18 +902,18 @@ function renderFilamentsList() {
         const card = document.createElement('div');
         card.className = 'card glass profile-card';
         card.innerHTML = `
-            <h3>${fil.name}</h3>
-            <span class="profile-type">${fil.type}</span>
+            <h3>${escapeHtml(fil.name)}</h3>
+            <span class="profile-type">${escapeHtml(fil.type)}</span>
             <div class="profile-details">
                 <span>Costo del Rollo: <strong>${formatCurrency(fil.price)}</strong></span>
                 <span>Cantidad de filamento en el rollo: <strong>${fil.weight}g</strong></span>
                 <span>Costo por gramo: <strong>${formatDepreciation(fil.price / fil.weight)}</strong></span>
             </div>
             <div class="profile-actions">
-                <button class="icon-btn edit-fil-btn" data-id="${fil.id}" title="Editar">
+                <button class="icon-btn edit-fil-btn" data-id="${escapeHtml(fil.id)}" title="Editar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>
                 </button>
-                <button class="icon-btn delete-fil-btn" data-id="${fil.id}" title="Eliminar">
+                <button class="icon-btn delete-fil-btn" data-id="${escapeHtml(fil.id)}" title="Eliminar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>
                 </button>
             </div>
@@ -955,7 +1022,7 @@ function renderPrintersList() {
         const card = document.createElement('div');
         card.className = 'card glass profile-card';
         card.innerHTML = `
-            <h3>${prn.name}</h3>
+            <h3>${escapeHtml(prn.name)}</h3>
             <span class="profile-type">${prn.power} W</span>
             <div class="profile-details">
                 <span>Costo de Compra: <strong>${formatCurrency(prn.cost)}</strong></span>
@@ -963,10 +1030,10 @@ function renderPrintersList() {
                 <span>Costo de depreciación: <strong>${formatDepreciation(deprHour)} / hora</strong> ${prn.overrideDepr ? '<em style="font-size:11px;color:var(--primary);">(Tarifa Fija)</em>' : ''}</span>
             </div>
             <div class="profile-actions">
-                <button class="icon-btn edit-prn-btn" data-id="${prn.id}" title="Editar">
+                <button class="icon-btn edit-prn-btn" data-id="${escapeHtml(prn.id)}" title="Editar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>
                 </button>
-                <button class="icon-btn delete-prn-btn" data-id="${prn.id}" title="Eliminar">
+                <button class="icon-btn delete-prn-btn" data-id="${escapeHtml(prn.id)}" title="Eliminar">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>
                 </button>
             </div>
@@ -1107,9 +1174,8 @@ function deletePrinter(id) {
 
 function populateSettingsForm() {
     document.getElementById('set-electricity').value = state.settings.electricityCost;
-    document.getElementById('set-labor').value = state.settings.laborRate;
-    document.getElementById('set-post-labor').value = state.settings.postLaborRate;
     document.getElementById('set-margin-fail').value = state.settings.failMargin;
+    document.getElementById('set-accessory-fail').value = state.settings.accessoryFailMargin;
     document.getElementById('set-margin-profit').value = state.settings.profitMargin;
 }
 
@@ -1153,9 +1219,8 @@ function initSettingsForm() {
         e.preventDefault();
         
         state.settings.electricityCost = parseFloat(document.getElementById('set-electricity').value) || 0;
-        state.settings.laborRate = parseFloat(document.getElementById('set-labor').value) || 0;
-        state.settings.postLaborRate = parseFloat(document.getElementById('set-post-labor').value) || 0;
         state.settings.failMargin = parseFloat(document.getElementById('set-margin-fail').value) || 0;
+        state.settings.accessoryFailMargin = Math.min(100,Math.max(0,toNumber(document.getElementById('set-accessory-fail').value)));
         state.settings.profitMargin = parseFloat(document.getElementById('set-margin-profit').value) || 0;
         
         saveState();
@@ -1175,6 +1240,7 @@ function initSettingsForm() {
             populateDropdowns();
             renderFilamentsList();
             renderPrintersList();
+            renderAccessories();
             populateSettingsForm();
             renderHistoryList();
             
@@ -1232,7 +1298,140 @@ function initModals() {
     });
 }
 
+
+const PROJECT_FORMAT = '3d-cost-studio-project';
+function projectResources(quote) {
+    const draft = quote.draft || {};
+    return {
+        filament: state.filaments.find(x => x.id === draft.filamentId) || null,
+        printer: state.printers.find(x => x.id === draft.printerId) || null,
+        settings: {...state.settings},
+        accessories: Array.isArray(draft.accessories) ? draft.accessories.map(x => ({...x})) : []
+    };
+}
+function makeIndividualProject(quote) {
+    if (!quote || !quote.draft || !quote.result) throw Error('Cotización incompleta');
+    return {format: PROJECT_FORMAT, version: 1, exportedAt: new Date().toISOString(),
+        project: {...quote, portable: null}, resources: quote.portable?.resources || projectResources(quote)};
+}
+function parseIndividualProject(raw) {
+    if (!raw || raw.format !== PROJECT_FORMAT || raw.version !== 1 || !raw.project || !raw.resources)
+        throw Error('No es un proyecto individual compatible');
+    const q = raw.project, r = raw.resources;
+    if (Array.isArray(q) || Array.isArray(r) || Array.isArray(q.draft) || Array.isArray(q.result) ||
+        (r.accessories != null && (!Array.isArray(r.accessories) || r.accessories.length > 500)) ||
+        JSON.stringify(raw).length > 15 * 1024 * 1024 ||
+        (typeof q.name === 'string' && q.name.length > 300) ||
+        (typeof q.id === 'string' && q.id.length > 150) ||
+        (typeof q.draft?.productName === 'string' && q.draft.productName.length > 300) ||
+        Object.values(q.result || {}).some(v => typeof v === 'number' && !Number.isFinite(v))) throw Error('Datos o tamaño de proyecto inválidos');
+    if (typeof q.name !== 'string' || !q.name.trim() || !q.draft || typeof q.draft !== 'object' ||
+        !q.result || !Number.isFinite(q.result.totalPrice) || q.result.totalPrice < 0 ||
+        !r.settings || typeof r.settings !== 'object' ||
+        (r.filament && typeof r.filament.name !== 'string') ||
+        (r.printer && typeof r.printer.name !== 'string') ||
+        (q.referenceImage && !validReferenceImage(q.referenceImage)))
+        throw Error('Datos del proyecto inválidos');
+    return {project: normalizeHistoryItem(q, 0), resources: r};
+}
+function projectDifferences(resources) {
+    const differences = [];
+    const compare = (label, old, current) => {
+        if (old !== current) differences.push(label+': archivo '+String(old ?? 'sin dato')+' / dispositivo '+String(current ?? 'no encontrado'));
+    };
+    for (const [key,label] of [['filament','Filamento'],['printer','Impresora']]) {
+        const old = resources[key];
+        if (!old) continue;
+        const collection = key === 'filament' ? state.filaments : state.printers;
+        const current = collection.find(x => x.id === old.id) || collection.find(x => x.name === old.name);
+        if (!current) { differences.push(label+' no encontrado: '+old.name); continue; }
+        for (const prop of (key === 'filament' ? ['price','weight'] : ['power','cost','lifetime','overrideDepr','overrideDeprVal']))
+            compare(label+' '+prop,old[prop],current[prop]);
+    }
+    for (const prop of ['electricityCost','accessoryFailMargin','failMargin','profitMargin'])
+        compare('Ajustes '+prop,resources.settings[prop],state.settings[prop]);
+    for (const a of (resources.accessories || [])) {
+        if (!a.catalogName) continue;
+        const local = state.accessories.find(x => x.name === a.catalogName);
+        compare('Accesorio '+a.catalogName, a.price, local?.price);
+    }
+    return differences;
+}
+function exportIndividualProject(id) {
+    const quote = state.history.find(x => x.id === id);
+    if (!quote) return;
+    const data = JSON.stringify(makeIndividualProject(quote),null,2);
+    const url = URL.createObjectURL(new Blob([data],{type:'application/json'}));
+    const a = document.createElement('a');
+    a.href=url;
+    a.download=(quote.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,65)||'proyecto')+'.3dc.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function importIndividualProject(file) {
+    if (file.size > 15 * 1024 * 1024) throw Error('Archivo demasiado grande (máximo 15 MB)');
+    const parsed = parseIndividualProject(JSON.parse(await file.text()));
+    const differences = projectDifferences(parsed.resources);
+    const q = parsed.project;
+    const message = 'Proyecto: '+q.name+'\nPrecio original: '+formatCurrency(q.result.totalPrice)+
+        '\n\n'+(differences.length ? 'Diferencias con este dispositivo:\n'+differences.slice(0,20).join('\n')+
+        (differences.length>20?'\n... y '+(differences.length-20)+' más':'') :
+        'No se detectaron diferencias en los recursos comparables.')+
+        '\n\nSe conservará la cotización original y NO se modificarán tus catálogos. ¿Importar?';
+    if (!confirm(message)) return false;
+    const alreadyImported = state.history.some(x => x.portable?.sourceId === q.id && x.portable?.sourceCreatedAt === q.createdAt);
+    if (alreadyImported && !confirm('Este proyecto ya fue importado anteriormente. ¿Querés crear otra copia?')) return false;
+    const existing = state.history.find(x => x.id === q.id);
+    if (existing && !confirm('Ya existe un proyecto con este identificador. ¿Importarlo como copia independiente?')) return false;
+    const sourceId = q.id;
+    const now = new Date().toISOString();
+    q.id = 'cot-import-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+    q.updatedAt=now;
+    q.portable={resources:parsed.resources, importedAt:now, differences, sourceId, sourceCreatedAt:q.createdAt};
+    const next = {...state,history:[q,...state.history]};
+    localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(next));
+    state=next;
+    renderHistoryList();
+    return true;
+}
+
+function makeBackup(data, theme) {
+    return {format:'3d-cost-studio',version:1,exportedAt:new Date().toISOString(),theme:theme==='light'?'light':'dark',data};
+}
+function parseBackup(raw) {
+    if(!raw || typeof raw!=='object' || Array.isArray(raw)) throw Error('Formato inválido');
+    if(raw.format && (raw.format!=='3d-cost-studio'||raw.version!==1)) throw Error('Versión de respaldo no compatible');
+    const data=raw.format?raw.data:raw;
+    if(!data || !Array.isArray(data.filaments)||!Array.isArray(data.printers)||!Array.isArray(data.history)||!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings)) throw Error('No es un respaldo de 3D Cost Studio');
+    for(const key of ['filaments','printers','history','accessories']){
+        if(key==='accessories' && data[key]===undefined) continue;
+        if(!Array.isArray(data[key]) || data[key].some(x=>!x||typeof x!=='object'||typeof x.name!=='string'||(key!=='accessories'&&typeof x.id!=='string')||(key==='history'&&(!x.draft||typeof x.draft!=='object')))) throw Error('Datos inválidos: '+key);
+        if(key!=='accessories' && new Set(data[key].map(x=>x.id)).size!==data[key].length) throw Error('Identificadores duplicados: '+key);
+    }
+    return {data:normalizeState(data),theme:raw.theme==='light'||raw.theme==='dark'?raw.theme:null};
+}
+function mergeBackup(current,incoming) {
+    const merge=(a,b,key)=>{const m=new Map(a.map(x=>[key(x),x]));for(const x of b){const k=key(x);if(!m.has(k)||!x.updatedAt||x.updatedAt>=m.get(k).updatedAt)m.set(k,x);}return [...m.values()];};
+    return normalizeState({...current,filaments:merge(current.filaments,incoming.filaments,x=>x.id),printers:merge(current.printers,incoming.printers,x=>x.id),accessories:merge(current.accessories,incoming.accessories,x=>x.name.trim().toLowerCase()),history:merge(current.history,incoming.history,x=>x.id)});
+}
+function downloadBackup(data=state) {
+    const payload=JSON.stringify(makeBackup(data,localStorage.getItem('theme')),null,2);
+    const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='3d_cost_studio_backup_'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function initHistoryAndBackup() {
+    const individualBtn=document.getElementById('btn-import-project');
+    const individualInput=document.getElementById('import-project-input');
+    if (individualBtn && individualInput) {
+        individualBtn.addEventListener('click',()=>individualInput.click());
+        individualInput.addEventListener('change',async e=>{
+            const file=e.target.files?.[0];
+            try {if(file && await importIndividualProject(file)) alert('Proyecto importado. Su precio original se conserva en el historial. Abrirlo para recalcular es opcional.');}
+            catch(err){alert('No se pudo importar el proyecto: '+err.message);}
+            finally {e.target.value='';}
+        });
+    }
     const clearHistoryBtn = document.getElementById('btn-clear-history');
     const exportJsonBtn = document.getElementById('btn-export-json');
     const importJsonBtn = document.getElementById('btn-import-json');
@@ -1242,14 +1441,7 @@ function initHistoryAndBackup() {
 
     if (exportJsonBtn) {
         exportJsonBtn.addEventListener('click', () => {
-            const payload = JSON.stringify(state, null, 2);
-            const blob = new Blob([payload], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `3d_cost_studio_backup_${Date.now()}.json`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            downloadBackup();
         });
     }
 
@@ -1260,15 +1452,27 @@ function initHistoryAndBackup() {
             if (!file) return;
 
             try {
+                if (file.size > 25 * 1024 * 1024) throw Error('Respaldo demasiado grande (máximo 25 MB)');
                 const text = await file.text();
                 const parsed = JSON.parse(text);
-                state = normalizeState(parsed);
-                saveState();
+                const backup=parseBackup(parsed);
+                const mode=prompt('Escribí COMBINAR para incorporar datos conservando los existentes y los ajustes locales, o RESTAURAR para reemplazar todo. Cancelar no modifica nada.','COMBINAR');
+                if(mode===null) return;
+                const action=mode.trim().toUpperCase();
+                if(!['COMBINAR','RESTAURAR'].includes(action)) throw Error('Modo de importación inválido');
+                if(!confirm('Se importarán '+backup.data.history.length+' proyectos. Los catálogos coincidentes se actualizarán con el respaldo al combinar. ¿Continuar?')) return;
+                const next=action==='COMBINAR'?mergeBackup(state,backup.data):backup.data;
+                downloadBackup();
+                localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(next));
+                state=next;
+                if(action==='RESTAURAR'&&backup.theme){localStorage.setItem('theme',backup.theme);document.documentElement.setAttribute('data-theme',backup.theme);}
                 currentHistoryId = null;
-                loadState();
+                document.getElementById('calc-form').reset();
+                restoredReferenceImage=null;updateReferencePreview();quoteAccessories=[];
                 populateDropdowns();
                 renderFilamentsList();
                 renderPrintersList();
+                renderAccessories();
                 populateSettingsForm();
                 syncCalculatorMarginControls();
                 syncCalculatorHelpToggle(state.ui.calculatorHelpVisible !== false);
@@ -1279,7 +1483,7 @@ function initHistoryAndBackup() {
                 calculateCosts();
             } catch (err) {
                 console.error('Error importando JSON:', err);
-                alert('No se pudo importar el archivo JSON.');
+                alert('No se pudo importar el respaldo: '+err.message);
             } finally {
                 e.target.value = '';
             }
@@ -1291,78 +1495,192 @@ function initHistoryAndBackup() {
 // PDF EXPORT (html2pdf.js)
 // ==========================================================================
 
-function exportToPDF() {
-    if (!lastCalculatedData) {
-        alert('Por favor calcula los costos antes de exportar.');
-        return;
-    }
-    
+// Direct A4 vector PDF: independent of browser layout and theme.
+let pdfLibraryPromise;
+function loadPDFLibrary() {
+    if (window.jspdf?.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+    if (!pdfLibraryPromise) pdfLibraryPromise = (async () => {
+        for (const url of [
+            'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+            'https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+        ]) {
+            await new Promise(resolve => {
+                const script = document.createElement('script');
+                const finish = () => { clearTimeout(timer); script.onload = script.onerror = null; resolve(); };
+                const timer = setTimeout(() => { script.remove(); finish(); }, 8000);
+                script.onload = finish; script.onerror = () => { script.remove(); finish(); };
+                script.src = url; document.head.appendChild(script);
+            });
+            if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+        }
+        throw new Error('No se pudo cargar la biblioteca PDF desde ninguno de los servidores. Verificá la conexión o los bloqueadores y volvé a intentar.');
+    })().catch(err => { pdfLibraryPromise = null; throw err; });
+    return pdfLibraryPromise;
+}
+
+async function exportToPDF() {
+    if (!lastCalculatedData) { alert('Primero calcula una cotización.'); return; }
     const d = lastCalculatedData;
-    
-    // Fill the hidden template on the page with calculated values
-    document.getElementById('pdf-date').textContent = new Date().toLocaleDateString();
-    document.getElementById('pdf-product-name').textContent = d.productName || getQuoteNameFallback();
-    
-    document.getElementById('pdf-filament-name').textContent = d.filament.name;
-    document.getElementById('pdf-weight').textContent = formatWeight(d.weightVal);
-    document.getElementById('pdf-printer-name').textContent = d.printer.name;
-    document.getElementById('pdf-time-mode').textContent = d.timeModeVal === 'piece' ? 'Por Pieza' : 'Por Cama';
-    
-    // Batch values
-    document.getElementById('pdf-qty').textContent = d.qtyVal;
-    document.getElementById('pdf-pieces-bed').textContent = d.piecesBedVal;
-    document.getElementById('pdf-beds-needed').textContent = d.bedsNeeded;
-    document.getElementById('pdf-waste-bed').textContent = formatWeight(d.wasteBedVal);
-    
-    // Print time formatting (total job time)
-    const hTotal = Math.floor(d.totalPrintTimeInHours);
-    const mTotal = Math.round((d.totalPrintTimeInHours - hTotal) * 60);
-    document.getElementById('pdf-time').textContent = `${hTotal}h ${mTotal}m`;
-    
-    document.getElementById('pdf-prep-time').textContent = formatWeight(d.prepTimeVal);
-    document.getElementById('pdf-post-time').textContent = formatWeight(d.postTimeVal);
-    document.getElementById('pdf-post-fixed').textContent = formatNumber(d.postFixedVal, 0);
-    
-    // Table content
-    document.getElementById('pdf-table-filament').textContent = formatCurrency(d.filamentCost);
-    document.getElementById('pdf-table-printer').textContent = formatCurrency(d.printerDeprCost);
-    document.getElementById('pdf-table-electricity').textContent = formatCurrency(d.electricityCost);
-    document.getElementById('pdf-table-labor').textContent = formatCurrency(d.laborCost);
-    document.getElementById('pdf-table-post').textContent = formatCurrency(d.postProcessCost);
-    document.getElementById('pdf-table-subtotal').textContent = formatCurrency(d.subtotal);
-    
-    document.getElementById('pdf-fail-percent').textContent = d.failMarginPct;
-    document.getElementById('pdf-table-fail').textContent = formatCurrency(d.failCost);
-    
-    document.getElementById('pdf-profit-percent').textContent = d.profitMarginPct;
-    document.getElementById('pdf-table-profit').textContent = formatCurrency(d.profitMarkup);
-    
-    document.getElementById('pdf-unit-price').textContent = formatCurrency(d.unitPrice);
-    document.getElementById('pdf-invoice-total').textContent = formatCurrency(d.totalPrice);
-    
-    // Trigger html2pdf export on the temporary elements
-    const element = document.getElementById('pdf-invoice-template');
-    
-    // Temporarily make the template element visible to html2pdf (but off-screen or inline layout styled)
-    // We clone it or change its style before rendering to keep it clean
-    const pdfClone = element.cloneNode(true);
-    pdfClone.style.position = 'static';
-    pdfClone.style.left = '0';
-    pdfClone.style.top = '0';
-    
-    const opt = {
-        margin:       15,
-        filename:     `cotizacion_impresion_3d_${Date.now()}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-    
-    // Run html2pdf download
-    html2pdf().from(pdfClone).set(opt).save().then(() => {
-        console.log('PDF exported successfully');
-    }).catch(err => {
-        console.error('Error generating PDF:', err);
-        alert('Error al generar el archivo PDF. Intente de nuevo.');
-    });
+    const button = document.getElementById('btn-export-pdf');
+    button.disabled = true;
+    try {
+        const PDF = await loadPDFLibrary();
+        const doc = new PDF({unit:'mm',format:'a4',orientation:'portrait'});
+        const ink = '#17243a', muted = '#52627a', accent = '#4338ca';
+        const font = (size, bold=false, color=ink) => { doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(size); doc.setTextColor(color); };
+        const money = v => 'ARS ' + Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+        const clean = v => String(v ?? '').replace(/[\r\n\t]+/g,' ').trim();
+        const fit = (value,x,y,width,maxLines,size=12,bold=false) => {
+            let lines;
+            for(let n=size;n>=8;n--) { font(n,bold); lines=doc.splitTextToSize(clean(value),width); if(lines.length<=maxLines){doc.text(lines,x,y);return;} }
+            throw new Error('El texto del proyecto o accesorios es demasiado extenso para una hoja. Acortalo antes de exportar.');
+        };
+        doc.setFillColor(accent); doc.rect(0,0,210,5,'F');
+        font(11,true,accent); doc.text('3D COST STUDIO',16,19);
+        font(10,false,muted); doc.text(new Date().toLocaleDateString('es-AR'),194,19,{align:'right'});
+        font(25,true); doc.text('Cotización de impresión 3D',16,33);
+        doc.setDrawColor('#d7deea'); doc.line(16,39,194,39);
+        font(10,true,muted); doc.text('PROYECTO',16,48);
+        fit(d.productName || 'Proyecto de impresión 3D',16,57,178,3,19,true);
+        const file = await getReferenceImage();
+        let y=81;
+        if(file) {
+            const url=file;
+            try {
+                const img=new Image(); img.src=url; await img.decode();
+                const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+                const canvas=document.createElement('canvas'); canvas.width=Math.max(1,Math.round(img.naturalWidth*scale)); canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                const ctx=canvas.getContext('2d'); ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+                const ratio=Math.min(178/canvas.width,65/canvas.height), w=canvas.width*ratio,h=canvas.height*ratio;
+                doc.addImage(canvas.toDataURL('image/jpeg',0.9),'JPEG',16+(178-w)/2,y,w,h);
+                font(9,false,muted);doc.text('Imagen de referencia',105,y+69,{align:'center'}); y+=77;
+            } finally { /* data URL requires no revocation */ }
+        }
+        font(11,true,accent);doc.text('DETALLES DEL PEDIDO',16,y);
+        doc.setDrawColor('#d7deea');doc.line(16,y+4,194,y+4);
+        font(10,false,muted);doc.text('Material',16,y+12);doc.text('Cantidad',143,y+12);
+        fit(d.filament.name,16,y+19,118,2,13,true);
+        fit(String(d.qtyVal)+' unidades',143,y+19,51,2,13,true);
+        y+=34;
+        const accessories=(d.accessories||[]).filter(a=>Number(a.count)>0);
+        if(accessories.length){
+            font(10,true,muted);doc.text('ACCESORIOS INCLUIDOS POR PIEZA',16,y);
+            fit(accessories.map(a=>clean(a.name)+' × '+a.count).join('  |  '),16,y+7,178,file?3:7,11);
+            y+=file?22:38;
+        }
+        const boxY=Math.max(y+5,218);
+        if(boxY>237) throw new Error('La ficha excede el espacio de una hoja.');
+        doc.setFillColor('#eef2ff');doc.roundedRect(16,boxY,178,36,3,3,'F');
+        font(10,true,muted);doc.text('PRECIO UNITARIO',23,boxY+10);doc.text('PRECIO TOTAL',187,boxY+10,{align:'right'});
+        const price=(value,x,width,size,align)=>{for(let n=size;n>=9;n--){font(n,true,accent);if(doc.getTextWidth(money(value))<=width){doc.text(money(value),x,boxY+24,{align});return;}}throw new Error('Importe demasiado largo para la ficha.');};
+        price(d.unitPrice,23,78,16,'left'); price(d.totalPrice,187,82,21,'right');
+        doc.setDrawColor('#d7deea');doc.line(16,282,194,282);
+        font(9,false,muted);doc.text('Cotización comercial · Importes en pesos argentinos',16,288);
+        doc.text('1 / 1',194,288,{align:'right'});
+        const name=clean(d.productName||'proyecto').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,70);
+        doc.save('cotizacion_'+name+'.pdf');
+    } catch(err) { console.error(err); alert(err.message || 'No se pudo generar el PDF.'); }
+    finally { button.disabled=false; }
+}
+
+let restoredReferenceImage = null;
+function validReferenceImage(value) { return typeof value === 'string' && value.length <= 350000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value); }
+let previewRevision=0;
+async function updateReferencePreview() {
+    const revision=++previewRevision;
+    const el=document.getElementById('quote-image-preview');
+    const card=document.getElementById('project-preview-card');
+    const image=document.getElementById('project-preview-image');
+    if(!el || !card || !image) return;
+    card.hidden=true; el.hidden=true;
+    image.removeAttribute('src'); el.removeAttribute('src');
+    const dialog=document.getElementById('project-preview-dialog');
+    if(dialog.open) dialog.close();
+    try {
+        const data=await getReferenceImage();
+        if(revision!==previewRevision || !data) return;
+        el.src=data;el.hidden=false;
+        image.src=data;card.hidden=false;
+        updatePreviewName();
+    } catch(err) { if(revision===previewRevision) console.error('Imagen de referencia:',err); }
+}
+function updatePreviewName() {
+    const el=document.getElementById('project-preview-name');
+    if(el) el.textContent=document.getElementById('calc-product-name').value.trim() || 'Imagen de referencia';
+}
+async function getReferenceImage() {
+    const file=document.getElementById('quote-reference-image')?.files?.[0];
+    if(!file) return restoredReferenceImage;
+    const url=URL.createObjectURL(file);
+    try {
+        const img=new Image();img.src=url;await img.decode();
+        const canvas=document.createElement('canvas');
+        let scale=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+        for(let i=0;i<8;i++){
+            canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+            const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            const data=canvas.toDataURL('image/jpeg',0.72);
+            if(validReferenceImage(data)) return data;
+            scale*=0.7;
+        }
+        throw Error('Imagen demasiado grande');
+    } finally { URL.revokeObjectURL(url); }
+}
+let quoteAccessories = [];
+function initAccessories(){
+ const $=id=>document.getElementById(id);
+ $('accessory-add').onclick=()=>{const selected=$('accessory-select').value; const a=selected===''?null:(state.accessories||[])[Number(selected)];if(a){quoteAccessories.push({...a,catalogName:a.name,count:1});renderAccessories();calculateCosts();}};
+ $('accessory-manual').onclick=()=>{quoteAccessories.push({name:'',price:0,count:1});renderAccessories();calculateCosts();};
+ let editing = null;
+ const modal=$('modal-accessory'), form=$('modal-accessory-form');
+ const close=()=>modal.classList.remove('active');
+ window.openAccessoryModal=(index=null)=>{
+ editing=index;form.reset();
+ const a=index===null?null:state.accessories[index];
+ $('modal-accessory-title').textContent=a?'Editar Accesorio':'Añadir Accesorio';
+ $('modal-accessory-name').value=a?a.name:'';
+ $('modal-accessory-price').value=a?a.price:'';
+ modal.classList.add('active');$('modal-accessory-name').focus();
+ };
+ $('btn-add-accessory-modal').onclick=()=>window.openAccessoryModal();
+ $('btn-close-accessory-modal').onclick=close;
+ $('btn-cancel-accessory').onclick=close;
+ window.addEventListener('click',e=>{if(e.target===modal)close();});
+ form.onsubmit=e=>{e.preventDefault();const name=$('modal-accessory-name').value.trim(),price=Number($('modal-accessory-price').value);if(!name||!Number.isFinite(price)||price<0)return;const catalog=state.accessories ||= [];if(editing===null)catalog.push({name,price});else catalog[editing]={name,price};saveState();close();renderAccessories();calculateCosts();};
+ renderAccessories();
+}
+function renderAccessories(){
+ const $=id=>document.getElementById(id);
+ if(!$('accessory-rows'))return;
+ const catalog=state.accessories||[];
+ $('accessory-select').replaceChildren(new Option('Seleccionar accesorio',''),...catalog.map((a,i)=>new Option(a.name+' — '+formatCurrency(a.price),String(i))));
+ function rows(host,items,isCatalog){
+ host.replaceChildren();
+ items.forEach((a,i)=>{
+ const row=document.createElement('div');row.className='form-group';row.style.marginBottom='8px';
+ const name=document.createElement('input');name.type='text';name.value=a.name;name.placeholder='Descripción';name.setAttribute('aria-label','Descripción');
+ const price=document.createElement('input');price.type='number';price.min='0';price.step='any';price.value=a.price;price.setAttribute('aria-label','Precio unitario');price.placeholder='Precio';
+ const grid=document.createElement('div');grid.className='grid-2-col';grid.append(name,price);
+ const change=()=>{if(isCatalog){saveState();const opt=$('accessory-select').options[i+1];if(opt)opt.textContent=a.name+' — '+formatCurrency(a.price);}else calculateCosts();};
+ name.oninput=()=>{a.name=name.value;change();};price.oninput=()=>{a.price=Math.max(0,Number(price.value)||0);if(!isCatalog)delete a.catalogName;change();};
+ row.append(grid);
+ if(!isCatalog){const count=document.createElement('input');count.type='number';count.min='0';count.step='any';count.value=a.count;count.setAttribute('aria-label','Cantidad por pieza');count.oninput=()=>{a.count=Math.max(0,Number(count.value)||0);change();};const label=document.createElement('label');label.textContent='Cantidad por pieza';label.append(count);row.append(label);}
+ const del=document.createElement('button');del.type='button';del.className='btn btn-secondary';del.textContent='Eliminar';del.onclick=()=>{items.splice(i,1);if(isCatalog)saveState();renderAccessories();calculateCosts();};row.append(del);host.append(row);
+ });
+ }
+ rows($('accessory-rows'),quoteAccessories,false);
+ const host=$('accessory-catalog');host.replaceChildren();
+ if(!catalog.length){const empty=document.createElement('p');empty.textContent='No hay accesorios cargados todavía.';host.append(empty);}
+ catalog.forEach((a,i)=>{
+ const card=document.createElement('div');card.className='card glass profile-card';
+ const title=document.createElement('h3');title.textContent=a.name;
+ const type=document.createElement('span');type.className='profile-type';type.textContent='Accesorio';
+ const details=document.createElement('div');details.className='profile-details';
+ const cost=document.createElement('span');cost.textContent='Costo unitario: ';const strong=document.createElement('strong');strong.textContent=formatDepreciation(a.price);cost.append(strong);details.append(cost);
+ const actions=document.createElement('div');actions.className='profile-actions';
+ const edit=document.createElement('button');edit.type='button';edit.className='icon-btn';edit.title='Editar';edit.setAttribute('aria-label','Editar');edit.innerHTML='<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>';edit.onclick=()=>window.openAccessoryModal(i);
+ const del=document.createElement('button');del.type='button';del.className='icon-btn';del.title='Eliminar';del.setAttribute('aria-label','Eliminar');del.innerHTML='<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>';del.onclick=()=>{if(confirm('¿Eliminar el accesorio "'+a.name+'"?')){catalog.splice(i,1);saveState();renderAccessories();}};
+ actions.append(edit,del);card.append(title,type,details,actions);host.append(card);
+ });
 }
