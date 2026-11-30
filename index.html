@@ -76,12 +76,13 @@
                                 </label>
                             </div>
                         <form id="calc-form">
-<section class="calc-section calc-section-setup" aria-labelledby="heading-setup"><h3 class="form-section-divider" id="heading-setup"><span class="section-number">01</span> Producto y recursos</h3>
-                            <div class="form-group" data-help="Nombre opcional para identificar la cotización guardada en el historial.">
+<section class="calc-section calc-section-setup" aria-labelledby="heading-setup"><h3 class="form-section-divider" id="heading-setup"><span class="section-number">01</span> Datos del proyecto</h3>
+                            <div class="project-identity-grid"><div class="form-group" data-help="Nombre opcional para identificar la cotización guardada en el historial.">
                                 <label for="calc-product-name">Nombre del Producto</label>
                                 <input type="text" id="calc-product-name" placeholder="Ej. Soporte para sensor">
                             </div>
-                            <!-- Filamento -->
+                            <div class="form-group" data-help="Cantidad total solicitada por el cliente."><label for="calc-qty">Cantidad total de piezas</label><input type="number" id="calc-qty" min="1" value="1" required></div></div>
+<!-- Filamento -->
                             <div class="form-group" data-help="Elige el material cuyo precio y cantidad de filamento disponible se usarán en el cálculo.">
                                 <label for="calc-filament">Material / Filamento</label>
                                 <div class="select-with-btn">
@@ -114,9 +115,7 @@
 <div class="grid-2-col"><div class="form-group" data-help="Peso neto sin desperdicio."><label for="calc-weight">Peso neto de la pieza</label><div class="input-unit"><input type="number" id="calc-weight" min="0" step="any" required><span class="unit">g</span></div></div><div class="form-group" data-help="Purgas, soportes y material extra de la impresión."><label for="calc-waste-bed">Desperdicio de impresión</label><div class="input-unit"><input type="number" id="calc-waste-bed" min="0" step="any" value="0" required><span class="unit">g</span></div></div></div>
 <div class="form-group" data-help="Tiempo estimado de la impresión seleccionada."><label id="calc-time-label">Tiempo de impresión de una pieza</label><div class="time-inputs"><div class="input-unit"><input type="number" id="calc-time-hours" min="0" step="any" placeholder="Horas" value="0" required><span class="unit">h</span></div><div class="input-unit"><input type="number" id="calc-time-minutes" min="0" max="59.999999" step="any" placeholder="Minutos" value="0" required><span class="unit">m</span></div></div></div>
 </section>
-<section class="calc-section calc-section-order" aria-labelledby="heading-order"><h3 class="form-section-divider" id="heading-order"><span class="section-number">03</span> Pedido</h3><div class="form-group" data-help="Cantidad total solicitada por el cliente."><label for="calc-qty">Cantidad total de piezas</label><input type="number" id="calc-qty" min="1" value="1" required></div>
-</section>
-<section class="calc-section calc-section-project" aria-labelledby="heading-project"><h3 class="form-section-divider" id="heading-project"><span class="section-number">04</span> Gastos por proyecto</h3>
+<section class="calc-section calc-section-project" aria-labelledby="heading-project"><h3 class="form-section-divider" id="heading-project"><span class="section-number">03</span> Gastos por proyecto</h3>
 <div class="grid-2-col">
 <div class="form-group"><label for="calc-prep-time">Preparación y slicing ($)</label><input type="number" id="calc-prep-time" min="0" step="any" value="0"></div>
 <div class="form-group"><label for="calc-design">Diseño ($)</label><input type="number" id="calc-design" min="0" step="any" value="0"></div>
@@ -124,14 +123,14 @@
 <div class="form-group"><label for="calc-extra">Otros gastos ($)</label><input type="number" id="calc-extra" min="0" step="any" value="0"></div>
 </div>
 </section>
-<section class="calc-section calc-section-accessories" aria-labelledby="heading-accessories"><h3 class="form-section-divider" id="heading-accessories"><span class="section-number">05</span> Accesorios por pieza</h3>
+<section class="calc-section calc-section-accessories" aria-labelledby="heading-accessories"><h3 class="form-section-divider" id="heading-accessories"><span class="section-number">04</span> Accesorios por pieza</h3>
 <div id="accessory-rows"></div>
 <div class="form-group"><label for="accessory-select">Catálogo de accesorios</label><select id="accessory-select"></select></div>
 <button type="button" class="btn btn-primary" id="accessory-add">Agregar del catálogo</button>
 <button type="button" class="btn btn-secondary" id="accessory-manual">Agregar manualmente</button>
 
 </section>
-<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">06</span> Imagen de referencia</h3><div class="form-group quote-image-field"><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se incluye en el PDF, no en el historial.</small></div></section>
+<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">05</span> Imagen de referencia</h3><div class="form-group quote-image-field"><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se incluye en el PDF, no en el historial.</small></div></section>
 <input type="hidden" id="calc-post-time" value="0">
 </form>
                     </section>
