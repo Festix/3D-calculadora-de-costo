@@ -1281,6 +1281,31 @@ function initModals() {
     });
 }
 
+function makeBackup(data, theme) {
+    return {format:'3d-cost-studio',version:1,exportedAt:new Date().toISOString(),theme:theme==='light'?'light':'dark',data};
+}
+function parseBackup(raw) {
+    if(!raw || typeof raw!=='object' || Array.isArray(raw)) throw Error('Formato inválido');
+    if(raw.format && (raw.format!=='3d-cost-studio'||raw.version!==1)) throw Error('Versión de respaldo no compatible');
+    const data=raw.format?raw.data:raw;
+    if(!data || !Array.isArray(data.filaments)||!Array.isArray(data.printers)||!Array.isArray(data.history)||!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings)) throw Error('No es un respaldo de 3D Cost Studio');
+    for(const key of ['filaments','printers','history','accessories']){
+        if(key==='accessories' && data[key]===undefined) continue;
+        if(!Array.isArray(data[key]) || data[key].some(x=>!x||typeof x!=='object'||typeof x.name!=='string'||(key!=='accessories'&&typeof x.id!=='string')||(key==='history'&&(!x.draft||typeof x.draft!=='object')))) throw Error('Datos inválidos: '+key);
+        if(key!=='accessories' && new Set(data[key].map(x=>x.id)).size!==data[key].length) throw Error('Identificadores duplicados: '+key);
+    }
+    return {data:normalizeState(data),theme:raw.theme==='light'||raw.theme==='dark'?raw.theme:null};
+}
+function mergeBackup(current,incoming) {
+    const merge=(a,b,key)=>{const m=new Map(a.map(x=>[key(x),x]));for(const x of b){const k=key(x);if(!m.has(k)||!x.updatedAt||x.updatedAt>=m.get(k).updatedAt)m.set(k,x);}return [...m.values()];};
+    return normalizeState({...current,filaments:merge(current.filaments,incoming.filaments,x=>x.id),printers:merge(current.printers,incoming.printers,x=>x.id),accessories:merge(current.accessories,incoming.accessories,x=>x.name.trim().toLowerCase()),history:merge(current.history,incoming.history,x=>x.id)});
+}
+function downloadBackup(data=state) {
+    const payload=JSON.stringify(makeBackup(data,localStorage.getItem('theme')),null,2);
+    const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='3d_cost_studio_backup_'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function initHistoryAndBackup() {
     const clearHistoryBtn = document.getElementById('btn-clear-history');
     const exportJsonBtn = document.getElementById('btn-export-json');
@@ -1291,14 +1316,7 @@ function initHistoryAndBackup() {
 
     if (exportJsonBtn) {
         exportJsonBtn.addEventListener('click', () => {
-            const payload = JSON.stringify(state, null, 2);
-            const blob = new Blob([payload], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `3d_cost_studio_backup_${Date.now()}.json`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            downloadBackup();
         });
     }
 
@@ -1311,10 +1329,20 @@ function initHistoryAndBackup() {
             try {
                 const text = await file.text();
                 const parsed = JSON.parse(text);
-                state = normalizeState(parsed);
-                saveState();
+                const backup=parseBackup(parsed);
+                const mode=prompt('Escribí COMBINAR para incorporar datos conservando los existentes y los ajustes locales, o RESTAURAR para reemplazar todo. Cancelar no modifica nada.','COMBINAR');
+                if(mode===null) return;
+                const action=mode.trim().toUpperCase();
+                if(!['COMBINAR','RESTAURAR'].includes(action)) throw Error('Modo de importación inválido');
+                if(!confirm('Se importarán '+backup.data.history.length+' proyectos. Los catálogos coincidentes se actualizarán con el respaldo al combinar. ¿Continuar?')) return;
+                const next=action==='COMBINAR'?mergeBackup(state,backup.data):backup.data;
+                downloadBackup();
+                localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(next));
+                state=next;
+                if(action==='RESTAURAR'&&backup.theme){localStorage.setItem('theme',backup.theme);document.documentElement.setAttribute('data-theme',backup.theme);}
                 currentHistoryId = null;
-                loadState();
+                document.getElementById('calc-form').reset();
+                restoredReferenceImage=null;updateReferencePreview();quoteAccessories=[];
                 populateDropdowns();
                 renderFilamentsList();
                 renderPrintersList();
@@ -1329,7 +1357,7 @@ function initHistoryAndBackup() {
                 calculateCosts();
             } catch (err) {
                 console.error('Error importando JSON:', err);
-                alert('No se pudo importar el archivo JSON.');
+                alert('No se pudo importar el respaldo: '+err.message);
             } finally {
                 e.target.value = '';
             }
