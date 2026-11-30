@@ -1328,14 +1328,37 @@ function initHistoryAndBackup() {
 // ==========================================================================
 
 // Direct A4 vector PDF: independent of browser layout and theme.
+let pdfLibraryPromise;
+function loadPDFLibrary() {
+    if (window.jspdf?.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+    if (!pdfLibraryPromise) pdfLibraryPromise = (async () => {
+        for (const url of [
+            'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+            'https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+        ]) {
+            await new Promise(resolve => {
+                const script = document.createElement('script');
+                const finish = () => { clearTimeout(timer); script.onload = script.onerror = null; resolve(); };
+                const timer = setTimeout(() => { script.remove(); finish(); }, 8000);
+                script.onload = finish; script.onerror = () => { script.remove(); finish(); };
+                script.src = url; document.head.appendChild(script);
+            });
+            if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+        }
+        throw new Error('No se pudo cargar la biblioteca PDF desde ninguno de los servidores. Verificá la conexión o los bloqueadores y volvé a intentar.');
+    })().catch(err => { pdfLibraryPromise = null; throw err; });
+    return pdfLibraryPromise;
+}
+
 async function exportToPDF() {
     if (!lastCalculatedData) { alert('Primero calcula una cotización.'); return; }
     const d = lastCalculatedData;
     const button = document.getElementById('btn-export-pdf');
     button.disabled = true;
     try {
-        if (!window.jspdf?.jsPDF) throw new Error('No se pudo cargar la biblioteca PDF.');
-        const doc = new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+        const PDF = await loadPDFLibrary();
+        const doc = new PDF({unit:'mm',format:'a4',orientation:'portrait'});
         const ink = '#17243a', muted = '#52627a', accent = '#4338ca';
         const font = (size, bold=false, color=ink) => { doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(size); doc.setTextColor(color); };
         const money = v => 'ARS ' + Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
