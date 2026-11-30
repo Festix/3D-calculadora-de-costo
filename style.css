@@ -1678,3 +1678,15 @@ html[data-theme="light"] .calc-section-accessories { --group-accent: #6d28d9; }
     .logo-icon { width: 30px; height: 30px; }
     .tab-btn { font-size: 11px; }
 }
+
+/* Project name and order quantity belong together. */
+.project-identity-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    gap: 16px;
+    align-items: end;
+}
+.project-identity-grid > .form-group { min-width: 0; }
+@media (max-width: 540px) {
+    .project-identity-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
