@@ -261,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initTabs();
     initCalculatorForm();
+    initBambuImport();
     initAccessories();
     initSettingsForm();
     initModals();
@@ -1683,4 +1684,122 @@ function renderAccessories(){
  const del=document.createElement('button');del.type='button';del.className='icon-btn';del.title='Eliminar';del.setAttribute('aria-label','Eliminar');del.innerHTML='<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/></svg>';del.onclick=()=>{if(confirm('¿Eliminar el accesorio "'+a.name+'"?')){catalog.splice(i,1);saveState();renderAccessories();}};
  actions.append(edit,del);card.append(title,type,details,actions);host.append(card);
  });
+}
+
+/* Local Bambu 3MF import. Only selected ZIP entries are decompressed. */
+function openBambuZip(buffer) {
+    const v=new DataView(buffer), bytes=new Uint8Array(buffer), decoder=new TextDecoder();
+    const u16=i=>v.getUint16(i,true), u32=i=>v.getUint32(i,true);
+    let end=-1;
+    for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--) if(u32(i)===0x06054b50 && i+22+u16(i+20)===bytes.length){end=i;break;}
+    if(end<0 || u16(end+4)||u16(end+6)) throw Error('ZIP inválido o dividido');
+    const count=u16(end+10), size=u32(end+12), start=u32(end+16), entries=new Map();
+    if(count>10000 || start+size>end || count===65535) throw Error('ZIP no compatible');
+    let p=start;
+    for(let i=0;i<count;i++){
+        if(p+46>start+size || u32(p)!==0x02014b50) throw Error('Directorio ZIP inválido');
+        const n=u16(p+28), x=u16(p+30), c=u16(p+32), next=p+46+n+x+c;
+        if(next>start+size) throw Error('Directorio ZIP truncado');
+        const name=decoder.decode(bytes.subarray(p+46,p+46+n));
+        if(entries.has(name)) throw Error('Entrada ZIP duplicada');
+        entries.set(name,{flags:u16(p+8),method:u16(p+10),packed:u32(p+20),size:u32(p+24),offset:u32(p+42)});
+        p=next;
+    }
+    return {names:[...entries.keys()],async read(name,limit){
+        const e=entries.get(name);
+        if(!e || e.size>limit || e.packed>limit || e.flags&1 || ![0,8].includes(e.method)) throw Error('Entrada ZIP no compatible o demasiado grande');
+        const p=e.offset;
+        if(p+30>start || u32(p)!==0x04034b50) throw Error('Entrada ZIP inválida');
+        const a=p+30+u16(p+26)+u16(p+28);
+        if(a+e.packed>start) throw Error('Entrada ZIP truncada');
+        const raw=bytes.subarray(a,a+e.packed);
+        if(e.method===0){if(raw.length!==e.size)throw Error('Tamaño ZIP incorrecto');return raw;}
+        const reader=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        const out=new Uint8Array(e.size);let pos=0;
+        try{while(true){const {done,value}=await reader.read();if(done)break;if(pos+value.length>out.length)throw Error('Límite de descompresión excedido');out.set(value,pos);pos+=value.length;}}
+        finally{await reader.cancel();}
+        if(pos!==out.length)throw Error('Tamaño ZIP incorrecto');return out;
+    }};
+}
+function parseBambuSlice(xml,names) {
+    if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('XML no permitido');
+    const doc=new DOMParser().parseFromString(xml,'application/xml');
+    if(doc.querySelector('parsererror') || doc.documentElement.nodeName!=='config')throw Error('Metadatos XML inválidos');
+    const plates=[];
+    for(const plate of doc.querySelectorAll('config > plate')){
+        const m=Object.fromEntries([...plate.querySelectorAll(':scope > metadata')].map(e=>[e.getAttribute('key'),e.getAttribute('value')]));
+        const index=Number(m.index), seconds=Number(m.prediction), weight=Number(m.weight);
+        if(!Number.isSafeInteger(index)||index<1||!names.includes('Metadata/plate_'+index+'.gcode'))continue;
+        const objects=[...plate.querySelectorAll(':scope > object')].filter(e=>e.getAttribute('skipped')==='false').map(e=>e.getAttribute('name')||'');
+        if(!Number.isFinite(seconds)||seconds<=0||!Number.isFinite(weight)||weight<=0||!objects.length)throw Error('Estadísticas de impresión incompletas');
+        const filaments=[...plate.querySelectorAll(':scope > filament')].map(e=>e.getAttribute('type')||'');
+        plates.push({index,seconds,weight,objects,filaments,model:m.printer_model_id||''});
+    }
+    if(!plates.length)throw Error('No se encontró una cama laminada');
+    return plates;
+}
+function initBambuImport(){
+    const $=id=>document.getElementById(id), input=$('bambu-file'), status=$('bambu-status'), dialog=$('bambu-dialog'), plateSelect=$('bambu-plate'), imageSelect=$('bambu-image');
+    let zip,plates,name;
+    function showPlate(){
+        const p=plates[Number(plateSelect.value)];
+        $('bambu-summary').textContent=( {N2S:'Bambu Lab A1',N9:'Bambu Lab A2L'}[p.model]||p.model||'Impresora desconocida')+' · '+p.weight+' g · '+Math.floor(p.seconds/3600)+' h '+Math.floor(p.seconds%3600/60)+' min '+p.seconds%60+' s · '+p.objects.length+' objetos · '+[...new Set(p.filaments)].join(', ');
+        $('bambu-units').value=p.objects.length;
+        $('bambu-warning').textContent=p.objects.length>1?'Confirmá las unidades comerciales por cama: los objetos pueden ser distintos o partes de un conjunto.':'';
+        imageSelect.replaceChildren(new Option('Sin imagen',''));
+        const images=zip.names.filter(n=>n==='Metadata/plate_'+p.index+'.png'||n==='Metadata/top_'+p.index+'.png'||(/^Auxiliaries\/Model Pictures\//i.test(n)&&/\.(png|jpe?g|webp)$/i.test(n))).slice(0,30);
+        for(const n of images)imageSelect.add(new Option(n.split('/').pop(),n));
+        if(images.length)imageSelect.value=images[0];
+    }
+    plateSelect.onchange=showPlate;
+    $('bambu-cancel').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>{zip=null;plates=null;input.value='';});
+    input.onchange=async()=>{
+        const file=input.files[0];if(!file)return;
+        input.disabled=true;status.textContent='Leyendo archivo local…';
+        try{
+            if(!/\.3mf$/i.test(file.name)||file.size>150*1024*1024)throw Error('Seleccioná un 3MF de hasta 150 MB');
+            zip=openBambuZip(await file.arrayBuffer());
+            plates=parseBambuSlice(new TextDecoder().decode(await zip.read('Metadata/slice_info.config',2*1024*1024)),zip.names);
+            name=file.name.replace(/(?:\.gcode)?\.3mf$/i,'');
+            plateSelect.replaceChildren(...plates.map((p,i)=>new Option('Cama '+p.index,i)));
+            showPlate();dialog.showModal();status.textContent='';
+        }catch(e){status.textContent='No se pudo importar: '+e.message;input.value='';zip=null;}
+        finally{input.disabled=false;}
+    };
+    $('bambu-apply').onclick=async()=>{
+        const p=plates?.[Number(plateSelect.value)], units=Number($('bambu-units').value);
+        if(!p||!Number.isSafeInteger(units)||units<1||units>100000){$('bambu-warning').textContent='Ingresá una cantidad válida de unidades.';return;}
+        const button=$('bambu-apply');button.disabled=true;$('bambu-cancel').disabled=true;
+        try{
+            let image=null;
+            if(imageSelect.value){
+                const data=await zip.read(imageSelect.value,8*1024*1024);
+                const url=URL.createObjectURL(new Blob([data]));
+                try{
+                    const img=new Image();img.src=url;await img.decode();
+                    const canvas=document.createElement('canvas');let scale=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+                    for(let i=0;i<8;i++){canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const candidate=canvas.toDataURL('image/jpeg',.72);if(validReferenceImage(candidate)){image=candidate;break;}scale*=.7;}
+                    if(!image)throw Error('No se pudo comprimir la imagen');
+                }finally{URL.revokeObjectURL(url);}
+            }
+            if(!confirm('Se iniciará una cotización nueva con los datos importados. ¿Continuar?'))return;
+            $('btn-reset-calc').click();
+            $('calc-product-name').value=name;
+            $('calc-time-mode').value=units===1?'piece':'bed';
+            $('calc-pieces-bed').value=units;
+            $('calc-weight').value=p.weight;
+            $('calc-waste-bed').value=0;
+            $('calc-time-hours').value=Math.floor(p.seconds/3600);
+            $('calc-time-minutes').value=p.seconds%3600/60;
+            const model={N2S:'a1',N9:'a2l'}[p.model];
+            const matches=state.printers.filter(r=>model&&r.name.toLowerCase().split(/[^a-z0-9]+/).includes(model));
+            $('calc-printer').value=matches.length===1?matches[0].id:'';
+            restoredReferenceImage=image;updateReferencePreview();calculateCosts();
+            dialog.close();
+            status.textContent='Importado: peso total con desperdicio incluido. Seleccioná el filamento y la cantidad solicitada.'+(matches.length===1?'':' Seleccioná también la impresora.');
+        }catch(e){$('bambu-warning').textContent='No se pudo aplicar: '+e.message+'. Podés elegir Sin imagen e intentar nuevamente.';}
+        finally{button.disabled=false;$('bambu-cancel').disabled=false;}
+    };
+    dialog.addEventListener('cancel',e=>{if($('bambu-apply').disabled)e.preventDefault();});
 }
