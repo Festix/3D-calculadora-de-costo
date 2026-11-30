@@ -396,6 +396,14 @@ function initCalculatorForm() {
     
     document.getElementById('quote-reference-image').addEventListener('change', () => { restoredReferenceImage = null; updateReferencePreview(); });
     document.getElementById('quote-image-remove').addEventListener('click', () => { document.getElementById('quote-reference-image').value=''; restoredReferenceImage=null; updateReferencePreview(); });
+    document.getElementById('calc-product-name').addEventListener('input',updatePreviewName);
+    const previewDialog=document.getElementById('project-preview-dialog');
+    document.getElementById('project-preview-open').addEventListener('click',()=>{
+        const src=document.getElementById('project-preview-image').getAttribute('src');
+        if(src){document.getElementById('project-preview-large').src=src;previewDialog.showModal();}
+    });
+    document.getElementById('project-preview-close').addEventListener('click',()=>previewDialog.close());
+    previewDialog.addEventListener('click',e=>{if(e.target===previewDialog)previewDialog.close();});
     saveQuoteBtn.addEventListener('click', saveCurrentQuote);
     // Export PDF button
     exportBtn.addEventListener('click', exportToPDF);
@@ -1460,11 +1468,28 @@ async function exportToPDF() {
 
 let restoredReferenceImage = null;
 function validReferenceImage(value) { return typeof value === 'string' && value.length <= 350000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value); }
-function updateReferencePreview() {
+let previewRevision=0;
+async function updateReferencePreview() {
+    const revision=++previewRevision;
     const el=document.getElementById('quote-image-preview');
-    if (!el) return;
-    el.hidden=!restoredReferenceImage;
-    if(restoredReferenceImage) el.src=restoredReferenceImage; else el.removeAttribute('src');
+    const card=document.getElementById('project-preview-card');
+    const image=document.getElementById('project-preview-image');
+    if(!el || !card || !image) return;
+    card.hidden=true; el.hidden=true;
+    image.removeAttribute('src'); el.removeAttribute('src');
+    const dialog=document.getElementById('project-preview-dialog');
+    if(dialog.open) dialog.close();
+    try {
+        const data=await getReferenceImage();
+        if(revision!==previewRevision || !data) return;
+        el.src=data;el.hidden=false;
+        image.src=data;card.hidden=false;
+        updatePreviewName();
+    } catch(err) { if(revision===previewRevision) console.error('Imagen de referencia:',err); }
+}
+function updatePreviewName() {
+    const el=document.getElementById('project-preview-name');
+    if(el) el.textContent=document.getElementById('calc-product-name').value.trim() || 'Imagen de referencia';
 }
 async function getReferenceImage() {
     const file=document.getElementById('quote-reference-image')?.files?.[0];
