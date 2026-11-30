@@ -137,8 +137,6 @@ function normalizeSettings(settings) {
 
     return {
         electricityCost: Math.max(0, toNumber(source.electricityCost, DEFAULT_SETTINGS.electricityCost)),
-        laborRate: Math.max(0, toNumber(source.laborRate, DEFAULT_SETTINGS.laborRate)),
-        postLaborRate: Math.max(0, toNumber(source.postLaborRate, DEFAULT_SETTINGS.postLaborRate)),
         accessoryFailMargin: Math.min(100, Math.max(0, toNumber(source.accessoryFailMargin, DEFAULT_SETTINGS.accessoryFailMargin))),
         failMargin: Math.max(0, toNumber(source.failMargin, DEFAULT_SETTINGS.failMargin)),
         profitMargin: Math.max(0, toNumber(source.profitMargin, DEFAULT_SETTINGS.profitMargin))
@@ -160,7 +158,8 @@ function normalizeHistoryItem(item, index) {
         name,
         createdAt,
         updatedAt,
-        draft: item.draft && typeof item.draft === 'object' ? item.draft : {},
+        draft: item.draft && typeof item.draft === 'object' ? {...item.draft} : {},
+        referenceImage: validReferenceImage(item.referenceImage) ? item.referenceImage : null,
         result: item.result && typeof item.result === 'object' ? item.result : {}
     };
 }
@@ -173,6 +172,18 @@ function normalizeUI(ui) {
     };
 }
 
+function migrateQuote(item, settings) {
+    const d = item.draft;
+    if ((d.schemaVersion || 0) >= 3) return item;
+    const labor = toNumber(settings?.laborRate, DEFAULT_SETTINGS.laborRate);
+    const post = toNumber(settings?.postLaborRate, DEFAULT_SETTINGS.postLaborRate);
+    if (!d.schemaVersion && d.timeModeVal === 'bed') d.weightVal = toNumber(d.weightVal) * (d.piecesBedVal || 1);
+    d.prepTimeVal = toNumber(d.prepTimeVal) * labor / (d.schemaVersion ? 60 : 1);
+    d.designVal = toNumber(d.designVal) * labor / 60;
+    d.extraVal = d.extraVal ?? (!d.schemaVersion ? toNumber(d.postTimeVal)*post : 0);
+    d.schemaVersion = 3;
+    return item;
+}
 function normalizeState(rawState) {
     const source = rawState && typeof rawState === 'object' ? rawState : {};
     const filaments = Array.isArray(source.filaments) ? source.filaments.map(normalizeFilament).filter(Boolean) : [];
@@ -184,7 +195,7 @@ function normalizeState(rawState) {
         filaments: filaments.length > 0 ? filaments : cloneDefaultFilaments(),
         printers: printers.length > 0 ? printers : cloneDefaultPrinters(),
         settings: normalizeSettings(source.settings),
-        history: history.slice(0, 50),
+        history: history.map(item => migrateQuote(item, source.settings)),
         accessories: Array.isArray(source.accessories) ? source.accessories.filter(a=>a && typeof a.name==='string').map(a=>({name:a.name,price:Math.max(0,toNumber(a.price))})) : [],
         ui: normalizeUI(source.ui)
     };
@@ -369,6 +380,7 @@ function initCalculatorForm() {
     // Reset button
     resetBtn.addEventListener('click', () => {
         form.reset();
+        restoredReferenceImage = null; updateReferencePreview();
         quoteAccessories=[]; renderAccessories();
         currentHistoryId = null;
         state.ui.calculatorHelpVisible = helpToggle.checked;
@@ -382,6 +394,8 @@ function initCalculatorForm() {
         calculateCosts();
     });
     
+    document.getElementById('quote-reference-image').addEventListener('change', () => { restoredReferenceImage = null; updateReferencePreview(); });
+    document.getElementById('quote-image-remove').addEventListener('click', () => { document.getElementById('quote-reference-image').value=''; restoredReferenceImage=null; updateReferencePreview(); });
     saveQuoteBtn.addEventListener('click', saveCurrentQuote);
     // Export PDF button
     exportBtn.addEventListener('click', exportToPDF);
@@ -727,13 +741,15 @@ function buildQuoteSnapshot() {
     };
 }
 
-function saveCurrentQuote() {
+async function saveCurrentQuote() {
     const snapshot = buildQuoteSnapshot();
     if (!snapshot) {
         alert('Primero calcula una cotización para poder guardarla.');
         return;
     }
 
+    try { snapshot.referenceImage = await getReferenceImage(); } catch(err) { alert('No se pudo procesar la imagen.'); return; }
+    const previous = state.history.slice();
     const existingIndex = state.history.findIndex(item => item.id === snapshot.id);
     if (existingIndex !== -1) {
         state.history[existingIndex] = { ...state.history[existingIndex], ...snapshot };
@@ -742,9 +758,9 @@ function saveCurrentQuote() {
     }
 
     state.history.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt) || a.name.localeCompare(b.name));
-    state.history = state.history.slice(0, 50);
+
+    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state)); } catch(err) { state.history = previous; alert('No hay espacio suficiente para guardar el proyecto. Exportá un respaldo o reducí la imagen.'); return; }
     currentHistoryId = snapshot.id;
-    saveState();
     updateSaveQuoteButton();
     renderHistoryList();
     alert('Cotización guardada.');
@@ -753,6 +769,8 @@ function saveCurrentQuote() {
 function loadQuoteIntoCalculator(quote) {
     if (!quote) return;
     document.getElementById('quote-reference-image').value = '';
+    restoredReferenceImage = quote.referenceImage || null;
+    updateReferencePreview();
 
     currentHistoryId = quote.id;
     const draft = quote.draft || {};
@@ -760,16 +778,16 @@ function loadQuoteIntoCalculator(quote) {
     document.getElementById('calc-product-name').value = draft.productName || '';
     document.getElementById('calc-filament').value = draft.filamentId || document.getElementById('calc-filament').value;
     document.getElementById('calc-printer').value = draft.printerId || document.getElementById('calc-printer').value;
-    document.getElementById('calc-weight').value = (draft.weightVal ?? 0) * (!draft.schemaVersion && draft.timeModeVal==='bed' ? (draft.piecesBedVal||1) : 1);
+    document.getElementById('calc-weight').value = draft.weightVal ?? 0;
     document.getElementById('calc-qty').value = draft.qtyVal ?? 1;
     document.getElementById('calc-pieces-bed').value = draft.piecesBedVal ?? 1;
     document.getElementById('calc-waste-bed').value = draft.wasteBedVal ?? 0;
     document.getElementById('calc-time-mode').value = draft.timeModeVal || 'piece';
     document.getElementById('calc-time-hours').value = draft.hoursVal ?? 0;
     document.getElementById('calc-time-minutes').value = draft.minutesVal ?? 0;
-    document.getElementById('calc-prep-time').value = (draft.prepTimeVal ?? 0) * (draft.schemaVersion >= 3 ? 1 : state.settings.laborRate / (draft.schemaVersion ? 60 : 1));
-    document.getElementById('calc-design').value = (draft.designVal ?? 0) * (draft.schemaVersion >= 3 ? 1 : state.settings.laborRate / 60);
-    document.getElementById('calc-extra').value = draft.extraVal ?? (!draft.schemaVersion ? (draft.postTimeVal||0)*state.settings.postLaborRate : 0);
+    document.getElementById('calc-prep-time').value = draft.prepTimeVal ?? 0;
+    document.getElementById('calc-design').value = draft.designVal ?? 0;
+    document.getElementById('calc-extra').value = draft.extraVal ?? 0;
     quoteAccessories = Array.isArray(draft.accessories) ? draft.accessories.map(a=>({...a})) : [];
     renderAccessories();
     document.getElementById('calc-post-time').value = draft.postTimeVal ?? 0;
@@ -1139,8 +1157,6 @@ function deletePrinter(id) {
 
 function populateSettingsForm() {
     document.getElementById('set-electricity').value = state.settings.electricityCost;
-    document.getElementById('set-labor').value = state.settings.laborRate;
-    document.getElementById('set-post-labor').value = state.settings.postLaborRate;
     document.getElementById('set-margin-fail').value = state.settings.failMargin;
     document.getElementById('set-accessory-fail').value = state.settings.accessoryFailMargin;
     document.getElementById('set-margin-profit').value = state.settings.profitMargin;
@@ -1186,8 +1202,6 @@ function initSettingsForm() {
         e.preventDefault();
         
         state.settings.electricityCost = parseFloat(document.getElementById('set-electricity').value) || 0;
-        state.settings.laborRate = parseFloat(document.getElementById('set-labor').value) || 0;
-        state.settings.postLaborRate = parseFloat(document.getElementById('set-post-labor').value) || 0;
         state.settings.failMargin = parseFloat(document.getElementById('set-margin-fail').value) || 0;
         state.settings.accessoryFailMargin = Math.min(100,Math.max(0,toNumber(document.getElementById('set-accessory-fail').value)));
         state.settings.profitMargin = parseFloat(document.getElementById('set-margin-profit').value) || 0;
@@ -1375,10 +1389,10 @@ async function exportToPDF() {
         doc.setDrawColor('#d7deea'); doc.line(16,39,194,39);
         font(10,true,muted); doc.text('PROYECTO',16,48);
         fit(d.productName || 'Proyecto de impresión 3D',16,57,178,3,19,true);
-        const file = document.getElementById('quote-reference-image')?.files?.[0];
+        const file = await getReferenceImage();
         let y=81;
         if(file) {
-            const url=URL.createObjectURL(file);
+            const url=file;
             try {
                 const img=new Image(); img.src=url; await img.decode();
                 const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
@@ -1387,7 +1401,7 @@ async function exportToPDF() {
                 const ratio=Math.min(178/canvas.width,65/canvas.height), w=canvas.width*ratio,h=canvas.height*ratio;
                 doc.addImage(canvas.toDataURL('image/jpeg',0.9),'JPEG',16+(178-w)/2,y,w,h);
                 font(9,false,muted);doc.text('Imagen de referencia',105,y+69,{align:'center'}); y+=77;
-            } finally { URL.revokeObjectURL(url); }
+            } finally { /* data URL requires no revocation */ }
         }
         font(11,true,accent);doc.text('DETALLES DEL PEDIDO',16,y);
         doc.setDrawColor('#d7deea');doc.line(16,y+4,194,y+4);
@@ -1416,6 +1430,32 @@ async function exportToPDF() {
     finally { button.disabled=false; }
 }
 
+let restoredReferenceImage = null;
+function validReferenceImage(value) { return typeof value === 'string' && value.length <= 350000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value); }
+function updateReferencePreview() {
+    const el=document.getElementById('quote-image-preview');
+    if (!el) return;
+    el.hidden=!restoredReferenceImage;
+    if(restoredReferenceImage) el.src=restoredReferenceImage; else el.removeAttribute('src');
+}
+async function getReferenceImage() {
+    const file=document.getElementById('quote-reference-image')?.files?.[0];
+    if(!file) return restoredReferenceImage;
+    const url=URL.createObjectURL(file);
+    try {
+        const img=new Image();img.src=url;await img.decode();
+        const canvas=document.createElement('canvas');
+        let scale=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+        for(let i=0;i<8;i++){
+            canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+            const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            const data=canvas.toDataURL('image/jpeg',0.72);
+            if(validReferenceImage(data)) return data;
+            scale*=0.7;
+        }
+        throw Error('Imagen demasiado grande');
+    } finally { URL.revokeObjectURL(url); }
+}
 let quoteAccessories = [];
 function initAccessories(){
  const $=id=>document.getElementById(id);
