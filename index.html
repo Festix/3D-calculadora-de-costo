@@ -93,10 +93,10 @@
                             </div>
                             
                             <!-- Peso -->
-                            <div class="form-group" data-help="Peso estimado de una sola pieza terminada, expresado en gramos.">
-                                <label for="calc-weight">Peso Estimado de la Pieza (gramos)</label>
+                            <div class="form-group" data-help="Peso neto de una pieza o de toda la cama, según modalidad.">
+                                <label for="calc-weight">Peso neto de piezas (g)</label>
                                 <div class="input-unit">
-                                    <input type="number" id="calc-weight" min="0" step="0.1" placeholder="Ej. 150" required>
+                                    <input type="number" id="calc-weight" min="0" step="any" placeholder="Ej. 150" required>
                                     <span class="unit">g</span>
                                 </div>
                             </div>
@@ -122,22 +122,22 @@
                             </div>
                             <div class="grid-2-col">
                                 <div class="form-group" data-help="Cuántas piezas se imprimen juntas en cada cama o tanda.">
-                                    <label for="calc-pieces-bed">Piezas por Cama / Lote</label>
+                                    <label for="calc-pieces-bed">Piezas por cama</label>
                                     <input type="number" id="calc-pieces-bed" min="1" value="1" required>
                                 </div>
                                 <div class="form-group" data-help="Material extra por cama: purgas, soportes, falda o limpieza.">
                                     <label for="calc-waste-bed">Desperdicio por Cama</label>
                                     <div class="input-unit">
-                                        <input type="number" id="calc-waste-bed" min="0" value="0" required>
+                                        <input type="number" id="calc-waste-bed" min="0" value="0" required step="any">
                                         <span class="unit">g</span>
                                     </div>
                                 </div>
                             </div>
                             <div class="form-group" data-help="Indica si el tiempo ingresado corresponde a una pieza individual o a una cama completa.">
-                                <label for="calc-time-mode">El tiempo de impresión ingresado es:</label>
+                                <label for="calc-time-mode">Los datos de impresión corresponden a:</label>
                                 <select id="calc-time-mode">
-                                    <option value="piece">Por Pieza Individual</option>
-                                    <option value="bed">Por Cama / Lote Completo</option>
+                                    <option value="piece">Pieza única</option>
+                                    <option value="bed">Cama multipieza</option>
                                 </select>
                             </div>
 
@@ -146,45 +146,31 @@
                                 <label>Tiempo Estimado de Impresión</label>
                                 <div class="time-inputs">
                                     <div class="input-unit">
-                                        <input type="number" id="calc-time-hours" min="0" placeholder="Horas" required>
+                                        <input type="number" id="calc-time-hours" min="0" placeholder="Horas" required step="any">
                                         <span class="unit">h</span>
                                     </div>
                                     <div class="input-unit">
-                                        <input type="number" id="calc-time-minutes" min="0" max="59" placeholder="Minutos" required>
+                                        <input type="number" id="calc-time-minutes" min="0" max="59" placeholder="Minutos" required step="any">
                                         <span class="unit">m</span>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Preparación y Diseño -->
-                            <div class="form-group" data-help="Horas de preparación, diseño y laminado del proyecto.">
-                                <label for="calc-prep-time">Preparación y Slicing (horas)</label>
-                                <div class="input-unit">
-                                    <input type="number" id="calc-prep-time" min="0" step="0.1" placeholder="Ej. 0,1" required>
-                                    <span class="unit">h</span>
-                                </div>
-                            </div>
-
-                            <!-- Post Procesado -->
-                            <div class="form-section-divider">Post-procesamiento</div>
-                            <div class="grid-2-col">
-                            <div class="form-group" data-help="Horas estimadas de lijado, limpieza, pintado o ensamble.">
-                                <label for="calc-post-time">Tiempo de Post-procesado</label>
-                                <div class="input-unit">
-                                    <input type="number" id="calc-post-time" min="0" step="0.1" placeholder="Ej. 1,5">
-                                    <span class="unit">h</span>
-                                </div>
-                            </div>
-                                <div class="form-group" data-help="Costo fijo adicional del post-procesado para todo el lote.">
-                                    <label for="calc-post-fixed">Costo Fijo Adicional</label>
-                                    <div class="input-unit">
-                                        <span class="currency-symbol">$</span>
-                                        <input type="number" id="calc-post-fixed" min="0" step="1" placeholder="Ej. 5000">
-                                    </div>
-                                </div>
-                            </div>
-
-                        </form>
+                            <div class="form-section-divider">Gastos por proyecto</div>
+<div class="grid-2-col">
+<div class="form-group"><label for="calc-prep-time">Preparación y slicing (min)</label><input type="number" id="calc-prep-time" min="0" step="any" value="0"></div>
+<div class="form-group"><label for="calc-design">Diseño (min)</label><input type="number" id="calc-design" min="0" step="any" value="0"></div>
+<div class="form-group"><label for="calc-post-fixed">Embalaje general ($)</label><input type="number" id="calc-post-fixed" min="0" step="any" value="0"></div>
+<div class="form-group"><label for="calc-extra">Otros gastos ($)</label><input type="number" id="calc-extra" min="0" step="any" value="0"></div>
+</div>
+<div class="form-section-divider">Accesorios por pieza</div>
+<div id="accessory-rows"></div>
+<div class="form-group"><label for="accessory-select">Catálogo de accesorios</label><select id="accessory-select"></select></div>
+<button type="button" id="accessory-add">Agregar del catálogo</button>
+<button type="button" id="accessory-manual">Agregar manualmente</button>
+<details><summary>Administrar catálogo</summary><div id="accessory-catalog"></div><button type="button" id="accessory-new">Nuevo accesorio</button></details>
+<input type="hidden" id="calc-post-time" value="0">
+</form>
                     </section>
 
                     <!-- Results Panel -->
@@ -268,7 +254,7 @@
                                 <!-- Post processing -->
                                 <div class="breakdown-item">
                                     <div class="item-header">
-                                        <span class="item-name">Post-procesado</span>
+                                        <span class="item-name">Accesorios</span>
                                         <span class="item-meta"><span class="item-pct" id="res-pct-post">0%</span><span class="item-val" id="res-cost-post">$0.00</span></span>
                                     </div>
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-post" id="bar-post" style="width: 0%"></div></div>
@@ -333,7 +319,7 @@
                                 <label for="set-electricity">Costo de Energía Eléctrica (por kWh)</label>
                                 <div class="input-unit">
                                     <span class="currency-symbol">$</span>
-                                    <input type="number" id="set-electricity" min="0" step="0.01" placeholder="Ej. 0.15" required>
+                                    <input type="number" id="set-electricity" min="0" step="any" placeholder="Ej. 0.15" required>
                                 </div>
                                 <span class="help-text">El costo promedio que te cobra tu compañía eléctrica por cada kWh consumido.</span>
                             </div>
@@ -342,16 +328,16 @@
                                 <label for="set-labor">Tarifa de Mano de Obra (por hora)</label>
                                 <div class="input-unit">
                                     <span class="currency-symbol">$</span>
-                                    <input type="number" id="set-labor" min="0" step="1" placeholder="Ej. 5000" required>
+                                    <input type="number" id="set-labor" min="0" step="any" placeholder="Ej. 5000" required>
                                 </div>
                                 <span class="help-text">Tu costo/tarifa por hora para preparación, laminación y mantenimiento de archivos.</span>
                             </div>
 
                             <div class="form-group">
-                                <label for="set-post-labor">Tarifa de Mano de Obra de Post-procesado (por hora)</label>
+                                <label for="set-post-labor">Tarifa de Mano de Obra de Accesorios (por hora)</label>
                                 <div class="input-unit">
                                     <span class="currency-symbol">$</span>
-                                    <input type="number" id="set-post-labor" min="0" step="1" placeholder="Ej. 5000" required>
+                                    <input type="number" id="set-post-labor" min="0" step="any" placeholder="Ej. 5000" required>
                                 </div>
                                 <span class="help-text">Tu costo/tarifa por hora para tareas como lijado, pintado, limpieza de soportes o ensamble.</span>
                             </div>
@@ -362,14 +348,14 @@
                                 <div class="form-group">
                                     <label for="set-margin-fail">Porcentaje de Fallas (%)</label>
                                     <div class="input-unit">
-                                        <input type="number" id="set-margin-fail" min="0" max="100" required>
+                                        <input type="number" id="set-margin-fail" min="0" max="100" required step="any">
                                         <span class="unit">%</span>
                                     </div>
                                 </div>
                                 <div class="form-group">
                                     <label for="set-margin-profit">Porcentaje de Ganancia (%)</label>
                                     <div class="input-unit">
-                                        <input type="number" id="set-margin-profit" min="0" required>
+                                        <input type="number" id="set-margin-profit" min="0" required step="any">
                                         <span class="unit">%</span>
                                     </div>
                                 </div>
@@ -441,7 +427,7 @@
                     <div class="form-group">
                         <label for="modal-filament-weight">Cantidad de filamento en el rollo (peso)</label>
                         <div class="input-unit">
-                            <input type="number" id="modal-filament-weight" min="1" value="1000" required>
+                            <input type="number" id="modal-filament-weight" min="1" value="1000" required step="any">
                             <span class="unit">g</span>
                         </div>
                     </div>
@@ -451,7 +437,7 @@
                     <label for="modal-filament-price">Precio del Carrete ($)</label>
                     <div class="input-unit">
                         <span class="currency-symbol">$</span>
-                        <input type="number" id="modal-filament-price" min="1" step="1" placeholder="Ej. 22000" required>
+                        <input type="number" id="modal-filament-price" min="1" step="any" placeholder="Ej. 22000" required>
                     </div>
                 </div>
 
@@ -482,7 +468,7 @@
                     <div class="form-group">
                         <label for="modal-printer-power">Consumo de Energía (W)</label>
                         <div class="input-unit">
-                            <input type="number" id="modal-printer-power" min="1" placeholder="Ej. 350" required>
+                            <input type="number" id="modal-printer-power" min="1" placeholder="Ej. 350" required step="any">
                             <span class="unit">W</span>
                         </div>
                     </div>
@@ -490,7 +476,7 @@
                         <label for="modal-printer-cost">Costo de Compra de la Impresora</label>
                         <div class="input-unit">
                             <span class="currency-symbol">$</span>
-                            <input type="number" id="modal-printer-cost" min="1" step="1" placeholder="Ej. 350000" required>
+                            <input type="number" id="modal-printer-cost" min="1" step="any" placeholder="Ej. 350000" required>
                         </div>
                     </div>
                 </div>
@@ -498,7 +484,7 @@
                 <div class="form-group">
                     <label for="modal-printer-lifetime">Vida Útil Estimada (horas de impresión)</label>
                     <div class="input-unit">
-                        <input type="number" id="modal-printer-lifetime" min="1" placeholder="Ej. 3000" required>
+                        <input type="number" id="modal-printer-lifetime" min="1" placeholder="Ej. 3000" required step="any">
                         <span class="unit">h</span>
                     </div>
                     <span class="help-text">Horas de impresión estimadas antes de requerir mantenimiento mayor o reemplazo.</span>
@@ -524,7 +510,7 @@
                     <label for="modal-printer-override-val">Costo por hora personalizado ($)</label>
                     <div class="input-unit">
                         <span class="currency-symbol">$</span>
-                        <input type="number" id="modal-printer-override-val" min="0" step="1" value="0">
+                        <input type="number" id="modal-printer-override-val" min="0" step="any" value="0">
                     </div>
                 </div>
 
@@ -569,10 +555,10 @@
                     <p><strong>Desperdicio por Cama:</strong> <span id="pdf-waste-bed">0</span> g</p>
                 </div>
                 <div>
-                    <h4>Tiempos y Post-procesado</h4>
+                    <h4>Gastos del proyecto y accesorios</h4>
                     <p><strong>Tiempo de Impresión:</strong> <span id="pdf-time">0</span></p>
-                    <p><strong>Prep. y Slicing:</strong> <span id="pdf-prep-time">0</span> h</p>
-                    <p><strong>Post-procesado:</strong> <span id="pdf-post-time">0</span> h</p>
+                    <p><strong>Preparación y diseño:</strong> <span id="pdf-prep-time">0</span> min</p>
+                    <p><strong>Accesorios:</strong> <span id="pdf-post-time">0</span></p>
                     <p><strong>Costo Fijo Post:</strong> $<span id="pdf-post-fixed">0</span></p>
                 </div>
             </div>
@@ -605,7 +591,7 @@
                         <td class="text-right" id="pdf-table-labor">$0.00</td>
                     </tr>
                     <tr>
-                        <td>Costo de Post-procesado (Horas + Fijo)</td>
+                        <td>Costo de accesorios</td>
                         <td class="text-right" id="pdf-table-post">$0.00</td>
                     </tr>
                     <tr class="row-subtotal">
