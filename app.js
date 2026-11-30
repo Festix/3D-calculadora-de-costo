@@ -51,6 +51,7 @@ let state = {
 // FORMATTING HELPERS
 // ==========================================================================
 
+function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 function formatNumber(val, decimals = 0) {
     return Intl.NumberFormat('es-AR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(val);
 }
@@ -218,7 +219,9 @@ function loadState() {
         saveState();
     } catch (e) {
         console.error('Error loading localStorage state. Seeding defaults.', e);
-        seedDatabase();
+        // Do not overwrite potentially recoverable user data when storage is corrupted or inaccessible.
+        state = {filaments:[],printers:[],settings:cloneDefaultSettings(),history:[],accessories:[],ui:cloneDefaultUI()};
+        alert('No se pudieron leer los datos guardados. No se sobrescribieron. Exportá o recuperá tus datos antes de continuar.');
     }
 }
 
@@ -778,11 +781,10 @@ async function saveCurrentQuote() {
 
 function loadQuoteIntoCalculator(quote) {
     if (!quote) return;
+    if (quote.portable && !confirm('Proyecto importado: precio original '+formatCurrency(quote.result.totalPrice || 0)+'.\n\nSi continuás, se recalculará con los recursos de este dispositivo. ¿Querés recalcular ahora?')) return;
     document.getElementById('quote-reference-image').value = '';
     restoredReferenceImage = quote.referenceImage || null;
     updateReferencePreview();
-
-    if (quote.portable && !confirm('Proyecto importado: precio original '+formatCurrency(quote.result.totalPrice || 0)+'.\n\nSi continuás, se recalculará con los recursos de este dispositivo. ¿Querés recalcular ahora?')) return;
     currentHistoryId = quote.id;
     const draft = quote.draft || {};
 
@@ -849,10 +851,10 @@ function renderHistoryList() {
 
     const items = [...state.history].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt) || a.name.localeCompare(b.name));
     container.innerHTML = items.map(item => `
-        <article class="card glass history-item ${currentHistoryId === item.id ? 'active' : ''}" data-id="${item.id}">
+        <article class="card glass history-item ${currentHistoryId === item.id ? 'active' : ''}" data-id="${escapeHtml(item.id)}">
             <div class="history-item-main">
                 <div>
-                    <h3>${item.name}</h3>
+                    <h3>${escapeHtml(item.name)}</h3>
                     <p>${formatDateTimeShort(item.updatedAt)}</p>
                 </div>
                 <div class="history-item-total">${formatCurrency(item.result.totalPrice || 0)}</div>
@@ -900,8 +902,8 @@ function renderFilamentsList() {
         const card = document.createElement('div');
         card.className = 'card glass profile-card';
         card.innerHTML = `
-            <h3>${fil.name}</h3>
-            <span class="profile-type">${fil.type}</span>
+            <h3>${escapeHtml(fil.name)}</h3>
+            <span class="profile-type">${escapeHtml(fil.type)}</span>
             <div class="profile-details">
                 <span>Costo del Rollo: <strong>${formatCurrency(fil.price)}</strong></span>
                 <span>Cantidad de filamento en el rollo: <strong>${fil.weight}g</strong></span>
@@ -1020,7 +1022,7 @@ function renderPrintersList() {
         const card = document.createElement('div');
         card.className = 'card glass profile-card';
         card.innerHTML = `
-            <h3>${prn.name}</h3>
+            <h3>${escapeHtml(prn.name)}</h3>
             <span class="profile-type">${prn.power} W</span>
             <div class="profile-details">
                 <span>Costo de Compra: <strong>${formatCurrency(prn.cost)}</strong></span>
@@ -1316,6 +1318,13 @@ function parseIndividualProject(raw) {
     if (!raw || raw.format !== PROJECT_FORMAT || raw.version !== 1 || !raw.project || !raw.resources)
         throw Error('No es un proyecto individual compatible');
     const q = raw.project, r = raw.resources;
+    if (Array.isArray(q) || Array.isArray(r) || Array.isArray(q.draft) || Array.isArray(q.result) ||
+        (r.accessories != null && (!Array.isArray(r.accessories) || r.accessories.length > 500)) ||
+        JSON.stringify(raw).length > 15 * 1024 * 1024 ||
+        (typeof q.name === 'string' && q.name.length > 300) ||
+        (typeof q.id === 'string' && q.id.length > 150) ||
+        (typeof q.draft?.productName === 'string' && q.draft.productName.length > 300) ||
+        Object.values(q.result || {}).some(v => typeof v === 'number' && !Number.isFinite(v))) throw Error('Datos o tamaño de proyecto inválidos');
     if (typeof q.name !== 'string' || !q.name.trim() || !q.draft || typeof q.draft !== 'object' ||
         !q.result || !Number.isFinite(q.result.totalPrice) || q.result.totalPrice < 0 ||
         !r.settings || typeof r.settings !== 'object' ||
@@ -1370,12 +1379,14 @@ async function importIndividualProject(file) {
         'No se detectaron diferencias en los recursos comparables.')+
         '\n\nSe conservará la cotización original y NO se modificarán tus catálogos. ¿Importar?';
     if (!confirm(message)) return false;
+    const alreadyImported = state.history.some(x => x.portable?.sourceId === q.id && x.portable?.sourceCreatedAt === q.createdAt);
+    if (alreadyImported && !confirm('Este proyecto ya fue importado anteriormente. ¿Querés crear otra copia?')) return false;
     const existing = state.history.find(x => x.id === q.id);
     if (existing && !confirm('Ya existe un proyecto con este identificador. ¿Importarlo como copia independiente?')) return false;
     const now = new Date().toISOString();
     q.id = 'cot-import-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
     q.updatedAt=now;
-    q.portable={resources:parsed.resources, importedAt:now, differences};
+    q.portable={resources:parsed.resources, importedAt:now, differences, sourceId:parsed.project.id, sourceCreatedAt:q.createdAt};
     const next = {...state,history:[q,...state.history]};
     localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(next));
     state=next;
@@ -1440,6 +1451,7 @@ function initHistoryAndBackup() {
             if (!file) return;
 
             try {
+                if (file.size > 25 * 1024 * 1024) throw Error('Respaldo demasiado grande (máximo 25 MB)');
                 const text = await file.text();
                 const parsed = JSON.parse(text);
                 const backup=parseBackup(parsed);
