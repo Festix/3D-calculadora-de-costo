@@ -10,8 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- styles.css -->
     <link rel="stylesheet" href="style.css">
-    <!-- html2pdf.js via CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- jsPDF: direct vector export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
 </head>
 <body>
     <div class="app-container">
@@ -131,6 +131,7 @@
 <button type="button" class="btn btn-secondary" id="accessory-manual">Agregar manualmente</button>
 
 </section>
+<div class="form-group quote-image-field"><label for="quote-reference-image">Imagen de referencia para el PDF (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>Solo se utiliza en la ficha exportada; no se guarda en el historial.</small></div>
 <input type="hidden" id="calc-post-time" value="0">
 </form>
                     </section>
@@ -483,113 +484,6 @@
                     <button type="submit" class="btn btn-primary">Guardar</button>
                 </div>
             </form>
-        </div>
-    </div>
-
-    <!-- OFFSCREEN PDF TEMPLATE (RENDER AREA) -->
-    <div id="pdf-invoice-template" style="position: absolute; left: -9999px; top: -9999px;">
-        <div class="invoice-container">
-            <div class="invoice-header">
-                <div class="invoice-title-section">
-                    <h2>3D COST STUDIO</h2>
-                    <p class="invoice-subtitle">Estimación de Costo y Cotización de Impresión 3D</p>
-                </div>
-                <div class="invoice-date-section">
-                    <p><strong>Fecha:</strong> <span id="pdf-date">--/--/----</span></p>
-                    <p><strong>Moneda:</strong> Pesos ($)</p>
-                </div>
-            </div>
-
-            <div class="invoice-divider"></div>
-
-            <div class="invoice-details-grid" style="grid-template-columns: repeat(3, 1fr);">
-                <div>
-                    <h4>Detalles del Proyecto</h4>
-                    <p><strong>Producto:</strong> <span id="pdf-product-name">Cotización</span></p>
-                    <p><strong>Material Usado:</strong> <span id="pdf-filament-name">PLA Genérico</span></p>
-                    <p><strong>Peso Pieza:</strong> <span id="pdf-weight">0</span> g</p>
-                    <p><strong>Impresora:</strong> <span id="pdf-printer-name">Ender 3</span></p>
-                    <p><strong>Ingreso de Tiempo:</strong> <span id="pdf-time-mode">Por Pieza</span></p>
-                </div>
-                <div>
-                    <h4>Producción en Lote</h4>
-                    <p><strong>Cantidad Total:</strong> <span id="pdf-qty">1</span> piezas</p>
-                    <p><strong>Piezas por Cama:</strong> <span id="pdf-pieces-bed">1</span></p>
-                    <p><strong>Camas Necesarias:</strong> <span id="pdf-beds-needed">1</span></p>
-                    <p><strong>Desperdicio por Cama:</strong> <span id="pdf-waste-bed">0</span> g</p>
-                </div>
-                <div>
-                    <h4>Gastos del proyecto y accesorios</h4>
-                    <p><strong>Tiempo de Impresión:</strong> <span id="pdf-time">0</span></p>
-                    <p><strong>Preparación y diseño:</strong> <span id="pdf-prep-time">0</span></p>
-                    <p><strong>Accesorios:</strong> <span id="pdf-post-time">0</span></p>
-                    <p><strong>Costo Fijo Post:</strong> $<span id="pdf-post-fixed">0</span></p>
-                </div>
-            </div>
-
-            <div class="invoice-divider"></div>
-
-            <h4>Desglose de Costos de Fabricación</h4>
-            <table class="invoice-table">
-                <thead>
-                    <tr>
-                        <th>Concepto / Componente</th>
-                        <th class="text-right">Costo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Costo del Material (Filamento)</td>
-                        <td class="text-right" id="pdf-table-filament">$0.00</td>
-                    </tr>
-                    <tr>
-                        <td>Costo de Depreciación de Máquina</td>
-                        <td class="text-right" id="pdf-table-printer">$0.00</td>
-                    </tr>
-                    <tr>
-                        <td>Costo de Energía Eléctrica</td>
-                        <td class="text-right" id="pdf-table-electricity">$0.00</td>
-                    </tr>
-                    <tr>
-                        <td>Costo de Mano de Obra (Preparación/Diseño)</td>
-                        <td class="text-right" id="pdf-table-labor">$0.00</td>
-                    </tr>
-                    <tr>
-                        <td>Costo de accesorios</td>
-                        <td class="text-right" id="pdf-table-post">$0.00</td>
-                    </tr>
-                    <tr class="row-subtotal">
-                        <td>Subtotal (Costo de Producción)</td>
-                        <td class="text-right" id="pdf-table-subtotal">$0.00</td>
-                    </tr>
-                    <tr>
-                        <td>Fallas de impresión (<span id="pdf-fail-percent">0</span>%)</td>
-                        <td class="text-right" id="pdf-table-fail">$0.00</td>
-                    </tr>
-                    <tr>
-                        <td>Fallas de accesorios (<span id="pdf-accessory-fail-percent">0</span>%)</td><td class="text-right" id="pdf-table-accessory-fail">$0.00</td></tr><tr><td>Ganancia de impresión (<span id="pdf-profit-percent">0</span>%)</td>
-                        <td class="text-right" id="pdf-table-profit">$0.00</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <div class="invoice-total-section">
-                <div class="invoice-total-box" style="display: flex; justify-content: space-between; gap: 40px; text-align: left; width: 100%;">
-                    <div>
-                        <span>Precio Unitario</span>
-                        <strong id="pdf-unit-price" style="color: var(--accent-emerald);">$0</strong>
-                    </div>
-                    <div style="text-align: right;">
-                        <span>Precio Total Producción</span>
-                        <strong id="pdf-invoice-total">$0</strong>
-                    </div>
-                </div>
-            </div>
-
-            <div class="invoice-footer">
-                <p>Esta es una estimación de costo basada en los parámetros técnicos especificados por el taller.</p>
-                <p>Calculado con 3D Cost Studio.</p>
-            </div>
         </div>
     </div>
 
