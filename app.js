@@ -1326,82 +1326,70 @@ function initHistoryAndBackup() {
 // PDF EXPORT (html2pdf.js)
 // ==========================================================================
 
-function exportToPDF() {
-    if (!lastCalculatedData) {
-        alert('Por favor calcula los costos antes de exportar.');
-        return;
-    }
-    
+// Direct A4 vector PDF: independent of browser layout and theme.
+async function exportToPDF() {
+    if (!lastCalculatedData) { alert('Primero calcula una cotización.'); return; }
     const d = lastCalculatedData;
-    
-    // Fill the hidden template on the page with calculated values
-    document.getElementById('pdf-date').textContent = new Date().toLocaleDateString();
-    document.getElementById('pdf-product-name').textContent = d.productName || getQuoteNameFallback();
-    
-    document.getElementById('pdf-filament-name').textContent = d.filament.name;
-    document.getElementById('pdf-weight').textContent = formatWeight(d.weightVal);
-    document.getElementById('pdf-printer-name').textContent = d.printer.name;
-    document.getElementById('pdf-time-mode').textContent = d.timeModeVal === 'piece' ? 'Por Pieza' : 'Por Cama';
-    
-    // Batch values
-    document.getElementById('pdf-qty').textContent = d.qtyVal;
-    document.getElementById('pdf-pieces-bed').textContent = d.piecesBedVal;
-    document.getElementById('pdf-beds-needed').textContent = d.bedsNeeded;
-    document.getElementById('pdf-waste-bed').textContent = formatWeight(d.wasteBedVal);
-    
-    // Print time formatting (total job time)
-    const hTotal = Math.floor(d.totalPrintTimeInHours);
-    const mTotal = Math.round((d.totalPrintTimeInHours - hTotal) * 60);
-    document.getElementById('pdf-time').textContent = `${hTotal}h ${mTotal}m`;
-    
-    document.getElementById('pdf-prep-time').textContent = formatDepreciation(d.prepTimeVal + d.designVal);
-    document.getElementById('pdf-post-time').textContent = formatCurrency(d.postProcessCost);
-    document.getElementById('pdf-post-fixed').textContent = formatNumber(d.postFixedVal, 0);
-    
-    // Table content
-    document.getElementById('pdf-table-filament').textContent = formatCurrency(d.filamentCost);
-    document.getElementById('pdf-table-printer').textContent = formatCurrency(d.printerDeprCost);
-    document.getElementById('pdf-table-electricity').textContent = formatCurrency(d.electricityCost);
-    document.getElementById('pdf-table-labor').textContent = formatCurrency(d.laborCost);
-    document.getElementById('pdf-table-post').textContent = formatCurrency(d.postProcessCost);
-    document.getElementById('pdf-table-subtotal').textContent = formatCurrency(d.subtotal);
-    
-    document.getElementById('pdf-fail-percent').textContent = d.failMarginPct;
-    document.getElementById('pdf-table-fail').textContent = formatCurrency(d.failCost);
-    document.getElementById('pdf-accessory-fail-percent').textContent = d.accessoryFailMarginPct;
-    document.getElementById('pdf-table-accessory-fail').textContent = formatCurrency(d.accessoryFailCost);
-    
-    document.getElementById('pdf-profit-percent').textContent = d.profitMarginPct;
-    document.getElementById('pdf-table-profit').textContent = formatCurrency(d.profitMarkup);
-    
-    document.getElementById('pdf-unit-price').textContent = formatCurrency(d.unitPrice);
-    document.getElementById('pdf-invoice-total').textContent = formatCurrency(d.totalPrice);
-    
-    // Trigger html2pdf export on the temporary elements
-    const element = document.getElementById('pdf-invoice-template');
-    
-    // Temporarily make the template element visible to html2pdf (but off-screen or inline layout styled)
-    // We clone it or change its style before rendering to keep it clean
-    const pdfClone = element.cloneNode(true);
-    pdfClone.style.position = 'static';
-    pdfClone.style.left = '0';
-    pdfClone.style.top = '0';
-    
-    const opt = {
-        margin:       15,
-        filename:     `cotizacion_impresion_3d_${Date.now()}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-    
-    // Run html2pdf download
-    html2pdf().from(pdfClone).set(opt).save().then(() => {
-        console.log('PDF exported successfully');
-    }).catch(err => {
-        console.error('Error generating PDF:', err);
-        alert('Error al generar el archivo PDF. Intente de nuevo.');
-    });
+    const button = document.getElementById('btn-export-pdf');
+    button.disabled = true;
+    try {
+        if (!window.jspdf?.jsPDF) throw new Error('No se pudo cargar la biblioteca PDF.');
+        const doc = new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+        const ink = '#17243a', muted = '#52627a', accent = '#4338ca';
+        const font = (size, bold=false, color=ink) => { doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(size); doc.setTextColor(color); };
+        const money = v => 'ARS ' + Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+        const clean = v => String(v ?? '').replace(/[\r\n\t]+/g,' ').trim();
+        const fit = (value,x,y,width,maxLines,size=12,bold=false) => {
+            let lines;
+            for(let n=size;n>=8;n--) { font(n,bold); lines=doc.splitTextToSize(clean(value),width); if(lines.length<=maxLines){doc.text(lines,x,y);return;} }
+            throw new Error('El texto del proyecto o accesorios es demasiado extenso para una hoja. Acortalo antes de exportar.');
+        };
+        doc.setFillColor(accent); doc.rect(0,0,210,5,'F');
+        font(11,true,accent); doc.text('3D COST STUDIO',16,19);
+        font(10,false,muted); doc.text(new Date().toLocaleDateString('es-AR'),194,19,{align:'right'});
+        font(25,true); doc.text('Cotización de impresión 3D',16,33);
+        doc.setDrawColor('#d7deea'); doc.line(16,39,194,39);
+        font(10,true,muted); doc.text('PROYECTO',16,48);
+        fit(d.productName || 'Proyecto de impresión 3D',16,57,178,3,19,true);
+        const file = document.getElementById('quote-reference-image')?.files?.[0];
+        let y=81;
+        if(file) {
+            const url=URL.createObjectURL(file);
+            try {
+                const img=new Image(); img.src=url; await img.decode();
+                const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+                const canvas=document.createElement('canvas'); canvas.width=Math.max(1,Math.round(img.naturalWidth*scale)); canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                const ctx=canvas.getContext('2d'); ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+                const ratio=Math.min(178/canvas.width,65/canvas.height), w=canvas.width*ratio,h=canvas.height*ratio;
+                doc.addImage(canvas.toDataURL('image/jpeg',0.9),'JPEG',16+(178-w)/2,y,w,h);
+                font(9,false,muted);doc.text('Imagen de referencia',105,y+69,{align:'center'}); y+=77;
+            } finally { URL.revokeObjectURL(url); }
+        }
+        font(11,true,accent);doc.text('DETALLES DEL PEDIDO',16,y);
+        doc.setDrawColor('#d7deea');doc.line(16,y+4,194,y+4);
+        font(10,false,muted);doc.text('Material',16,y+12);doc.text('Cantidad',143,y+12);
+        fit(d.filament.name,16,y+19,118,2,13,true);
+        fit(String(d.qtyVal)+' unidades',143,y+19,51,2,13,true);
+        y+=34;
+        const accessories=(d.accessories||[]).filter(a=>Number(a.count)>0);
+        if(accessories.length){
+            font(10,true,muted);doc.text('ACCESORIOS INCLUIDOS POR PIEZA',16,y);
+            fit(accessories.map(a=>clean(a.name)+' × '+a.count).join('  |  '),16,y+7,178,file?3:7,11);
+            y+=file?22:38;
+        }
+        const boxY=Math.max(y+5,218);
+        if(boxY>237) throw new Error('La ficha excede el espacio de una hoja.');
+        doc.setFillColor('#eef2ff');doc.roundedRect(16,boxY,178,36,3,3,'F');
+        font(10,true,muted);doc.text('PRECIO UNITARIO',23,boxY+10);doc.text('PRECIO TOTAL',187,boxY+10,{align:'right'});
+        font(16,true,accent);doc.text(money(d.unitPrice),23,boxY+24);
+        font(21,true,accent);doc.text(money(d.totalPrice),187,boxY+24,{align:'right'});
+        doc.setDrawColor('#d7deea');doc.line(16,282,194,282);
+        font(9,false,muted);doc.text('Cotización comercial · Importes en pesos argentinos',16,288);
+        doc.text('1 / 1',194,288,{align:'right'});
+        const name=clean(d.productName||'proyecto').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,70);
+        doc.save('cotizacion_'+name+'.pdf');
+    } catch(err) { console.error(err); alert(err.message || 'No se pudo generar el PDF.'); }
+    finally { button.disabled=false; }
 }
 
 let quoteAccessories = [];
