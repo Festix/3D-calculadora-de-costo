@@ -485,7 +485,7 @@ function calculateCosts() {
     document.querySelector('label[for="calc-weight"]').textContent = single ? 'Peso neto de la pieza' : 'Peso neto de todas las piezas de la cama';
     document.querySelector('label[for="calc-waste-bed"]').textContent = single ? 'Desperdicio de impresión' : 'Desperdicio por cama';
     document.getElementById('calc-time-label').textContent = single ? 'Tiempo de impresión de una pieza' : 'Tiempo de impresión de la cama completa';
-    const helpFor=(id,value)=>{const group=document.getElementById(id)?.closest('.form-group');if(group)group.dataset.help=value;};
+    const helpFor=(id,value)=>{const group=document.getElementById(id)?.closest?.('.form-group');if(group)group.dataset.help=value;};
     helpFor('calc-weight',single?'Peso de una unidad sin desperdicio. Si importaste el peso total del 3MF, no vuelvas a sumar sus residuos.':'Peso de todas las unidades de una cama, sin desperdicio. Si importaste el peso total del 3MF, no vuelvas a sumar sus residuos.');
     helpFor('calc-waste-bed',single?'Soportes, purgas y residuos de una unidad. Dejá cero si ya están incluidos en el peso.':'Soportes, purgas y residuos de toda la cama. Dejá cero si ya están incluidos en el peso.');
     helpFor('calc-time-hours',single?'Tiempo estimado para imprimir una unidad, sin preparación ni diseño.':'Tiempo estimado de una cama completa, sin multiplicar por el número de camas.');
