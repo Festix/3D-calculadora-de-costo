@@ -262,6 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initCalculatorForm();
     initBambuImport();
+    initContextHelp();
     initAccessories();
     initSettingsForm();
     initModals();
@@ -484,6 +485,10 @@ function calculateCosts() {
     document.querySelector('label[for="calc-weight"]').textContent = single ? 'Peso neto de la pieza' : 'Peso neto de todas las piezas de la cama';
     document.querySelector('label[for="calc-waste-bed"]').textContent = single ? 'Desperdicio de impresión' : 'Desperdicio por cama';
     document.getElementById('calc-time-label').textContent = single ? 'Tiempo de impresión de una pieza' : 'Tiempo de impresión de la cama completa';
+    const helpFor=(id,value)=>{const group=document.getElementById(id)?.closest('.form-group');if(group)group.dataset.help=value;};
+    helpFor('calc-weight',single?'Peso de una unidad sin desperdicio. Si importaste el peso total del 3MF, no vuelvas a sumar sus residuos.':'Peso de todas las unidades de una cama, sin desperdicio. Si importaste el peso total del 3MF, no vuelvas a sumar sus residuos.');
+    helpFor('calc-waste-bed',single?'Soportes, purgas y residuos de una unidad. Dejá cero si ya están incluidos en el peso.':'Soportes, purgas y residuos de toda la cama. Dejá cero si ya están incluidos en el peso.');
+    helpFor('calc-time-hours',single?'Tiempo estimado para imprimir una unidad, sin preparación ni diseño.':'Tiempo estimado de una cama completa, sin multiplicar por el número de camas.');
     const piecesBedVal = single ? 1 : Math.max(1, parseInt(bedInput.value) || 1);
     const wasteBedVal = Math.max(0, toNumber(document.getElementById('calc-waste-bed').value));
     const timeModeVal = document.getElementById('calc-time-mode').value;
@@ -1673,11 +1678,13 @@ function renderAccessories(){
  const row=document.createElement('div');row.className='form-group';row.style.marginBottom='8px';
  const name=document.createElement('input');name.type='text';name.value=a.name;name.placeholder='Descripción';name.setAttribute('aria-label','Descripción');
  const price=document.createElement('input');price.type='number';price.min='0';price.step='any';price.value=a.price;price.setAttribute('aria-label','Precio unitario');price.placeholder='Precio';
- const grid=document.createElement('div');grid.className='grid-2-col';grid.append(name,price);
+ const grid=document.createElement('div');grid.className='grid-2-col';
+ const wrap=(caption,input,help)=>{const label=document.createElement('label');label.className='form-group';label.dataset.help=help;label.textContent=caption;label.append(input);return label;};
+ grid.append(wrap('Descripción',name,'Nombre del accesorio incluido en la cotización.'),wrap('Costo unitario ($)',price,'Costo de una unidad del accesorio; puede incluir colocación o montaje.'));
  const change=()=>{if(isCatalog){saveState();const opt=$('accessory-select').options[i+1];if(opt)opt.textContent=a.name+' — '+formatCurrency(a.price);}else calculateCosts();};
  name.oninput=()=>{a.name=name.value;change();};price.oninput=()=>{a.price=Math.max(0,Number(price.value)||0);if(!isCatalog)delete a.catalogName;change();};
  row.append(grid);
- if(!isCatalog){const count=document.createElement('input');count.type='number';count.min='0';count.step='any';count.value=a.count;count.setAttribute('aria-label','Cantidad por pieza');count.oninput=()=>{a.count=Math.max(0,Number(count.value)||0);change();};const label=document.createElement('label');label.textContent='Cantidad por pieza';label.append(count);row.append(label);}
+ if(!isCatalog){const count=document.createElement('input');count.type='number';count.min='0';count.step='any';count.value=a.count;count.setAttribute('aria-label','Cantidad por pieza');count.oninput=()=>{a.count=Math.max(0,Number(count.value)||0);change();};const label=document.createElement('label');label.textContent='Cantidad por pieza';label.className='form-group';label.dataset.help='Cantidad de este accesorio por unidad del producto terminado.';label.append(count);row.append(label);}
  const del=document.createElement('button');del.type='button';del.className='btn btn-secondary';del.textContent='Eliminar';del.onclick=()=>{items.splice(i,1);if(isCatalog)saveState();renderAccessories();calculateCosts();};row.append(del);host.append(row);
  });
  }
@@ -1818,10 +1825,11 @@ function initBambuImport(){
             $('calc-product-name').value=name;
             $('calc-time-mode').value=units===1?'piece':'bed';
             $('calc-pieces-bed').value=units;
-            $('calc-weight').value=p.weight;
+            $('calc-weight').value=Math.round(p.weight*100)/100;
             $('calc-waste-bed').value=0;
-            $('calc-time-hours').value=Math.floor(p.seconds/3600);
-            $('calc-time-minutes').value=p.seconds%3600/60;
+            const roundedMinutes=Math.ceil(p.seconds/60);
+            $('calc-time-hours').value=Math.floor(roundedMinutes/60);
+            $('calc-time-minutes').value=roundedMinutes%60;
             const model={N2S:'a1',N9:'a2l'}[p.model];
             const matches=state.printers.filter(r=>model&&r.name.toLowerCase().split(/[^a-z0-9]+/).includes(model));
             $('calc-printer').value=matches.length===1?matches[0].id:'';
@@ -1832,4 +1840,26 @@ function initBambuImport(){
         finally{button.disabled=false;$('bambu-cancel').disabled=false;}
     };
     dialog.addEventListener('cancel',e=>{if($('bambu-apply').disabled)e.preventDefault();});
+}
+
+function initContextHelp(){
+ const root=document.documentElement;
+ const bubble=document.createElement('div');bubble.className='context-help-bubble';bubble.hidden=true;bubble.setAttribute('role','status');document.body.append(bubble);
+ let active=null;
+ const hide=()=>{active=null;bubble.hidden=true;};
+ const show=target=>{
+  const el=target?.closest?.('[data-help]');
+  if(!el||root.classList.contains('calculator-help-hidden')){hide();return;}
+  active=el;bubble.textContent=el.dataset.help;bubble.hidden=false;
+  const rect=el.getBoundingClientRect(),w=bubble.offsetWidth,h=bubble.offsetHeight;
+  bubble.style.left=Math.max(8,Math.min(rect.left,innerWidth-w-8))+'px';
+  bubble.style.top=Math.max(8,rect.bottom+h+8<innerHeight?rect.bottom+6:rect.top-h-6)+'px';
+ };
+ document.addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&e.target.closest?.('[data-help]'))show(e.target);});
+ document.addEventListener('pointerout',e=>{if(active&&!active.contains(e.relatedTarget))hide();});
+ document.addEventListener('focusin',e=>show(e.target));
+ document.addEventListener('focusout',hide);
+ document.addEventListener('click',e=>{if(e.target.closest?.('[data-help]'))show(e.target);else hide();});
+ document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);
+ document.getElementById('calc-help-toggle').addEventListener('change',hide);
 }
