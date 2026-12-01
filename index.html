@@ -77,28 +77,28 @@
                             </div>
                         <div class="calc-section calc-section-setup">
 <h3 class="form-section-divider">Importar desde Bambu Studio</h3>
-<div class="form-group quote-image-field"><label for="bambu-file" class="bambu-drop-zone"><span aria-hidden="true">⇧</span><strong>Arrastrá tu archivo .gcode.3mf</strong><small>o hacé clic para seleccionarlo</small></label><input type="file" id="bambu-file" accept=".3mf" class="bambu-file-input"><small>Opcional. El archivo se procesa localmente. También podés cargar los datos manualmente.</small><p id="bambu-status" role="status"></p></div>
+<div class="form-group quote-image-field" data-help="Archivo 3MF previamente laminado. Se procesa localmente."><label for="bambu-file" class="bambu-drop-zone"><span aria-hidden="true">⇧</span><strong>Arrastrá tu archivo .gcode.3mf</strong><small>o hacé clic para seleccionarlo</small></label><input type="file" id="bambu-file" accept=".3mf" class="bambu-file-input"><small>Opcional. El archivo se procesa localmente. También podés cargar los datos manualmente.</small><p id="bambu-status" role="status"></p></div>
 </div>
 <dialog id="bambu-dialog" class="project-preview-dialog" style="width:min(92vw,540px);max-height:85vh;overflow:auto">
 <h3 class="section-title">Confirmar datos de impresión</h3>
-<div class="form-group"><label for="bambu-plate">Cama laminada</label><select id="bambu-plate"></select></div>
+<div class="form-group" data-help="Elegí la cama laminada que querés cotizar."><label for="bambu-plate">Cama laminada</label><select id="bambu-plate"></select></div>
 <p id="bambu-summary"></p>
-<div class="form-group"><label for="bambu-units">Unidades comerciales por cama</label><input type="number" id="bambu-units" min="1" step="1"></div>
+<div class="form-group" data-help="Confirmá los productos terminados por cama; pueden diferir de los objetos detectados."><label for="bambu-units">Unidades comerciales por cama</label><input type="number" id="bambu-units" min="1" step="1"></div>
 <p id="bambu-warning" role="status"></p>
-<div class="form-group"><label for="bambu-image">Imagen de referencia</label><select id="bambu-image"></select></div>
+<div class="form-group" data-help="Elegí una imagen del archivo o continuá sin imagen."><label for="bambu-image">Imagen de referencia</label><select id="bambu-image"></select></div>
 <p>El peso importado incluye el desperdicio informado por el laminador. No se suma nuevamente.</p>
 <button type="button" class="btn btn-secondary" id="bambu-cancel">Cancelar</button>
 <button type="button" class="btn btn-primary" id="bambu-apply">Aplicar datos</button>
 </dialog>
 <form id="calc-form">
 <section class="calc-section calc-section-setup" aria-labelledby="heading-setup"><h3 class="form-section-divider" id="heading-setup"><span class="section-number">01</span> Datos del proyecto</h3>
-                            <div class="project-identity-grid"><div class="form-group" data-help="Nombre opcional para identificar la cotización guardada en el historial.">
+                            <div class="project-identity-grid"><div class="form-group" data-help="Nombre que identifica el proyecto en el historial, PDF y archivos exportados.">
                                 <label for="calc-product-name">Nombre del Producto</label>
                                 <input type="text" id="calc-product-name" placeholder="Ej. Soporte para sensor">
                             </div>
-                            <div class="form-group" data-help="Cantidad total solicitada por el cliente."><label for="calc-qty">Cantidad total de piezas</label><input type="number" id="calc-qty" min="1" value="1" required></div></div>
+                            <div class="form-group" data-help="Cantidad total de unidades a cotizar, independientemente de cuántas entren por cama."><label for="calc-qty">Cantidad total de piezas</label><input type="number" id="calc-qty" min="1" value="1" required></div></div>
 <!-- Filamento -->
-                            <div class="form-group" data-help="Elige el material cuyo precio y cantidad de filamento disponible se usarán en el cálculo.">
+                            <div class="form-group" data-help="Precio del filamento del catálogo utilizado para todo el material. En multicolor se usa un único precio de referencia.">
                                 <label for="calc-filament">Material / Filamento</label>
                                 <div class="select-with-btn">
                                     <select id="calc-filament" required>
@@ -111,7 +111,7 @@
                             </div>
                             
                             <!-- Impresora -->
-                            <div class="form-group" data-help="Selecciona la impresora para aplicar su consumo eléctrico y depreciación.">
+                            <div class="form-group" data-help="Su consumo eléctrico y depreciación determinan el costo de funcionamiento.">
                                 <label for="calc-printer">Impresora 3D</label>
                                 <div class="select-with-btn">
                                     <select id="calc-printer" required>
@@ -125,27 +125,27 @@
 
                             </section>
 <section class="calc-section calc-section-printing" aria-labelledby="heading-printing"><h3 class="form-section-divider" id="heading-printing"><span class="section-number">02</span> Datos de impresión</h3>
-<div class="form-group" data-help="Selecciona si los datos corresponden a una pieza individual o a una cama completa."><label for="calc-time-mode">Modalidad de impresión</label><select id="calc-time-mode"><option value="piece">Pieza única</option><option value="bed">Cama multipieza</option></select></div>
-<div class="form-group" id="calc-pieces-bed-group" style="display:none" data-help="Cantidad de piezas iguales en la cama laminada."><label for="calc-pieces-bed">Piezas por cama</label><input type="number" id="calc-pieces-bed" min="1" value="1" required disabled></div>
+<div class="form-group" data-help="Elegí si el peso y tiempo corresponden a una unidad o a una cama completa."><label for="calc-time-mode">Modalidad de impresión</label><select id="calc-time-mode"><option value="piece">Pieza única</option><option value="bed">Cama multipieza</option></select></div>
+<div class="form-group" id="calc-pieces-bed-group" style="display:none" data-help="Unidades comerciales producidas por cama. Un producto compuesto por varias partes cuenta como una unidad."><label for="calc-pieces-bed">Piezas por cama</label><input type="number" id="calc-pieces-bed" min="1" value="1" required disabled></div>
 <div class="grid-2-col"><div class="form-group" data-help="Peso neto sin desperdicio."><label for="calc-weight">Peso neto de la pieza</label><div class="input-unit"><input type="number" id="calc-weight" min="0" step="any" required><span class="unit">g</span></div></div><div class="form-group" data-help="Purgas, soportes y material extra de la impresión."><label for="calc-waste-bed">Desperdicio de impresión</label><div class="input-unit"><input type="number" id="calc-waste-bed" min="0" step="any" value="0" required><span class="unit">g</span></div></div></div>
 <div class="form-group" data-help="Tiempo estimado de la impresión seleccionada."><label id="calc-time-label">Tiempo de impresión de una pieza</label><div class="time-inputs"><div class="input-unit"><input type="number" id="calc-time-hours" min="0" step="any" placeholder="Horas" value="0" required><span class="unit">h</span></div><div class="input-unit"><input type="number" id="calc-time-minutes" min="0" max="59.999999" step="any" placeholder="Minutos" value="0" required><span class="unit">m</span></div></div></div>
 </section>
-<section class="calc-section calc-section-project" aria-labelledby="heading-project"><h3 class="form-section-divider" id="heading-project"><span class="section-number">03</span> Gastos por proyecto</h3>
+<section class="calc-section calc-section-project" aria-labelledby="heading-project"><h3 class="form-section-divider" id="heading-project"><span class="section-number">03</span> Gastos por proyecto</h3><p class="optional-help">Se contabilizan una sola vez por proyecto, sin previsión de fallas ni ganancia.</p>
 <div class="grid-2-col">
-<div class="form-group"><label for="calc-prep-time">Preparación y slicing ($)</label><input type="number" id="calc-prep-time" min="0" step="any" value="0"></div>
-<div class="form-group"><label for="calc-design">Diseño ($)</label><input type="number" id="calc-design" min="0" step="any" value="0"></div>
-<div class="form-group"><label for="calc-post-fixed">Embalaje general ($)</label><input type="number" id="calc-post-fixed" min="0" step="any" value="0"></div>
-<div class="form-group"><label for="calc-extra">Otros gastos ($)</label><input type="number" id="calc-extra" min="0" step="any" value="0"></div>
+<div class="form-group" data-help="Importe fijo por preparación de archivos, configuración y laminado. Ingresá dinero, no horas."><label for="calc-prep-time">Preparación y slicing ($)</label><input type="number" id="calc-prep-time" min="0" step="any" value="0"></div>
+<div class="form-group" data-help="Costo total del diseño, modelado o adaptación de archivos del proyecto."><label for="calc-design">Diseño ($)</label><input type="number" id="calc-design" min="0" step="any" value="0"></div>
+<div class="form-group" data-help="Embalaje del pedido completo. Para embalajes individuales usá accesorios por pieza."><label for="calc-post-fixed">Embalaje general ($)</label><input type="number" id="calc-post-fixed" min="0" step="any" value="0"></div>
+<div class="form-group" data-help="Gastos adicionales del proyecto no contemplados en otros campos."><label for="calc-extra">Otros gastos ($)</label><input type="number" id="calc-extra" min="0" step="any" value="0"></div>
 </div>
 </section>
-<section class="calc-section calc-section-accessories" aria-labelledby="heading-accessories"><h3 class="form-section-divider" id="heading-accessories"><span class="section-number">04</span> Accesorios por pieza</h3>
+<section class="calc-section calc-section-accessories" aria-labelledby="heading-accessories"><h3 class="form-section-divider" id="heading-accessories"><span class="section-number">04</span> Accesorios por pieza</h3><p class="optional-help">Se multiplican por las unidades solicitadas y tienen previsión de fallas propia, sin ganancia de impresión.</p>
 <div id="accessory-rows"></div>
-<div class="form-group"><label for="accessory-select">Catálogo de accesorios</label><select id="accessory-select"></select></div>
+<div class="form-group" data-help="Seleccioná un accesorio configurado con su costo unitario."><label for="accessory-select">Catálogo de accesorios</label><select id="accessory-select"></select></div>
 <button type="button" class="btn btn-primary" id="accessory-add">Agregar del catálogo</button>
 <button type="button" class="btn btn-secondary" id="accessory-manual">Agregar manualmente</button>
 
 </section>
-<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">05</span> Imagen de referencia</h3><div class="form-group quote-image-field"><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se comprime y guarda con la cotización y el respaldo.</small><img id="quote-image-preview" alt="Imagen guardada del proyecto" hidden style="max-width:100%;max-height:180px;object-fit:contain;margin-top:12px"><button type="button" class="btn btn-secondary" id="quote-image-remove">Quitar imagen</button></div></section>
+<section class="calc-section calc-section-reference" aria-labelledby="heading-reference"><h3 class="form-section-divider" id="heading-reference"><span class="section-number">05</span> Imagen de referencia</h3><div class="form-group quote-image-field" data-help="Imagen opcional, comprimida e incluida en PDF, historial y archivos exportados."><label for="quote-reference-image">Imagen del proyecto (opcional)</label><input type="file" id="quote-reference-image" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WebP. Se comprime y guarda con la cotización y el respaldo.</small><img id="quote-image-preview" alt="Imagen guardada del proyecto" hidden style="max-width:100%;max-height:180px;object-fit:contain;margin-top:12px"><button type="button" class="btn btn-secondary" id="quote-image-remove">Quitar imagen</button></div></section>
 <input type="hidden" id="calc-post-time" value="0">
 </form>
                     </section>
@@ -154,8 +154,8 @@
                     <section class="results-panel">
                             <div class="card glass total-card">
 <h3 class="section-title">Resumen de cotización</h3><p id="res-project-caption" class="summary-caption"></p>
-<h3 class="total-label">Precio total del lote</h3><div class="total-value" id="res-total">$0.00</div>
-<div class="summary-unit"><span>Precio de venta unitario</span><strong id="res-unit-price">$0.00</strong></div>
+<h3 class="total-label">Precio total del lote</h3><div data-help="Precio de venta del pedido completo, con costos, fallas y ganancia." class="total-value" id="res-total">$0.00</div>
+<div class="summary-unit"><span>Precio de venta unitario</span><strong data-help="Precio total dividido por unidades solicitadas." id="res-unit-price">$0.00</strong></div>
 <div class="project-preview-card" id="project-preview-card" hidden>
                                 
                                 <button type="button" class="project-preview-button" id="project-preview-open" aria-label="Ampliar imagen del proyecto"><img id="project-preview-image" alt="Imagen de referencia del proyecto"></button>
@@ -169,13 +169,13 @@
                                     <span class="quick-adjust-hint">Fino al instante</span>
                                 </div>
                                 <div class="grid-2-col quick-adjust-grid">
-                                    <div class="form-group" data-help="Porcentaje extra para contemplar fallas, errores de impresión o retrabajo.">
+                                    <div class="form-group" data-help="Recargo sobre filamento, energía y depreciación para contemplar fallas de impresión.">
                                         <label for="calc-margin-fail">Fallas de impresión (%)</label>
                                         <input type="range" id="calc-margin-fail" min="0" max="50" step="1" value="10">
                                         <div class="range-value"><span id="val-margin-fail">10</span>%</div>
                                     </div>
-                                    <div class="form-group" data-help="Porcentaje de ganancia que quieres aplicar sobre el costo total.">
-                                        <label for="calc-margin-profit">Margen de Ganancia (%)</label>
+                                    <div class="form-group" data-help="Ganancia sobre el costo de impresión incluyendo sus fallas. Excluye accesorios y gastos por proyecto.">
+                                        <label for="calc-margin-profit">Ganancia sobre costo de impresión (%)</label>
                                         <input type="range" id="calc-margin-profit" min="0" max="300" step="5" value="200">
                                         <div class="range-value"><span id="val-margin-profit">200</span>%</div>
                                     </div>
@@ -233,17 +233,17 @@
                             </div>
                         <div class="price-formation">
 <h3 class="section-title">Formación del precio de venta</h3>
-<div><span>Subtotal de costos directos</span><strong id="res-subtotal"></strong></div>
+<div><span>Subtotal de costos directos</span><strong data-help="Suma de costos directos antes de fallas y ganancia." id="res-subtotal"></strong></div>
 <div><span>Previsión de fallas de impresión</span><strong id="res-falla-cost"></strong></div>
 <div><span>Previsión de fallas de accesorios</span><strong id="res-accessory-fail"></strong></div>
-<div class="formation-emphasis"><span>Costo total previsto</span><strong id="res-expected-cost"></strong></div>
-<div><span>Ganancia del lote</span><strong id="res-ganancia-cost"></strong></div>
-<div><span>Ganancia por unidad</span><strong id="res-ganancia-unit"></strong></div>
+<div class="formation-emphasis"><span>Costo total previsto</span><strong data-help="Costos directos más previsiones de fallas." id="res-expected-cost"></strong></div>
+<div><span>Ganancia del lote</span><strong data-help="Ganancia calculada para el lote completo." id="res-ganancia-cost"></strong></div>
+<div><span>Ganancia por unidad</span><strong data-help="Ganancia del lote dividida por unidades solicitadas." id="res-ganancia-unit"></strong></div>
 <div class="formation-emphasis"><span>Precio final de venta</span><strong id="res-final-breakdown"></strong></div>
 </div>
 </div>
 <div class="card glass production-card"><h3 class="section-title">Resumen de producción</h3>
-<div class="production-grid"><div><span>Unidades solicitadas</span><strong id="res-production-qty">—</strong></div><div><span>Unidades por cama</span><strong id="res-production-units">—</strong></div><div><span>Camas necesarias</span><strong id="res-beds-needed">—</strong></div><div><span>Tiempo por cama</span><strong id="res-production-time">—</strong></div></div>
+<div class="production-grid"><div><span>Unidades solicitadas</span><strong id="res-production-qty">—</strong></div><div><span>Unidades por cama</span><strong id="res-production-units">—</strong></div><div><span>Camas necesarias</span><strong data-help="Camas físicas necesarias, redondeadas hacia arriba." id="res-beds-needed">—</strong></div><div><span>Tiempo por cama</span><strong data-help="Tiempo estimado de impresión de una cama." id="res-production-time">—</strong></div></div>
 <p class="quick-adjust-hint">Camas físicas redondeadas hacia arriba. Los costos se prorratean por unidad.</p><div id="result-notices" class="result-notices" aria-live="polite"></div></div>
 
 
