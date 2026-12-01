@@ -153,29 +153,17 @@
                     <!-- Results Panel -->
                     <section class="results-panel">
                             <div class="card glass total-card">
-                                <h3 class="total-label">Precio de Venta Final (lote completo)</h3>
-                                <div class="total-value" id="res-total">$0.00</div>
-                                <div class="total-sub-metrics">
-                                    <span>Precio por pieza: <strong id="res-unit-price" style="color: var(--accent-emerald); font-size: 16px;">$ 0</strong></span>
-                                <span>|</span>
-                                <span>Camas necesarias: <strong id="res-beds-needed" style="color: var(--primary); font-size: 15px;">1</strong></span>
-                            </div>
-                                <div class="cost-subtotals">
-                                    <span>Costo de fabricación: <strong id="res-subtotal">$0.00</strong></span>
-                                    <span>Fallas de impresión: <strong id="res-falla-cost">$0.00</strong></span><span>Fallas de accesorios: <strong id="res-accessory-fail">$0.00</strong></span>
-                                    <span>Ganancia por pieza: <strong id="res-ganancia-unit" style="color: var(--accent-emerald);">$0</strong></span>
-                                    <span>Ganancia del lote: <strong id="res-ganancia-cost">$0.00</strong></span>
-                                </div>
-                                <div id="result-notices" class="result-notices" aria-live="polite"></div>
-                            </div>
-
-                            <div class="card glass project-preview-card" id="project-preview-card" hidden>
-                                <h3 class="section-title">Vista previa del proyecto</h3>
+<h3 class="section-title">Resumen de cotización</h3><p id="res-project-caption" class="summary-caption"></p>
+<h3 class="total-label">Precio total del lote</h3><div class="total-value" id="res-total">$0.00</div>
+<div class="summary-unit"><span>Precio de venta unitario</span><strong id="res-unit-price">$0.00</strong></div>
+<div class="project-preview-card" id="project-preview-card" hidden>
+                                
                                 <button type="button" class="project-preview-button" id="project-preview-open" aria-label="Ampliar imagen del proyecto"><img id="project-preview-image" alt="Imagen de referencia del proyecto"></button>
                                 <p id="project-preview-name" class="project-preview-name"></p>
                                 <dialog id="project-preview-dialog" class="project-preview-dialog"><button type="button" class="btn btn-secondary" id="project-preview-close">Cerrar</button><img id="project-preview-large" alt="Imagen ampliada del proyecto"></dialog>
                             </div>
-                            <div class="card glass quick-adjust-card">
+</div>
+<div class="card glass quick-adjust-card">
                                 <div class="quick-adjust-header">
                                     <h3 class="section-title">Ajustes Rápidos</h3>
                                     <span class="quick-adjust-hint">Fino al instante</span>
@@ -243,7 +231,21 @@
                                     <div class="progress-bar-bg"><div class="progress-bar-fill fill-post" id="bar-post" style="width: 0%"></div></div>
                                 </div>
                             </div>
-                        </div>
+                        <div class="price-formation">
+<h3 class="section-title">Formación del precio de venta</h3>
+<div><span>Subtotal de costos directos</span><strong id="res-subtotal"></strong></div>
+<div><span>Previsión de fallas de impresión</span><strong id="res-falla-cost"></strong></div>
+<div><span>Previsión de fallas de accesorios</span><strong id="res-accessory-fail"></strong></div>
+<div class="formation-emphasis"><span>Costo total previsto</span><strong id="res-expected-cost"></strong></div>
+<div><span>Ganancia del lote</span><strong id="res-ganancia-cost"></strong></div>
+<div><span>Ganancia por unidad</span><strong id="res-ganancia-unit"></strong></div>
+<div class="formation-emphasis"><span>Precio final de venta</span><strong id="res-final-breakdown"></strong></div>
+</div>
+</div>
+<div class="card glass production-card"><h3 class="section-title">Resumen de producción</h3>
+<div class="production-grid"><div><span>Unidades solicitadas</span><strong id="res-production-qty">—</strong></div><div><span>Unidades por cama</span><strong id="res-production-units">—</strong></div><div><span>Camas necesarias</span><strong id="res-beds-needed">—</strong></div><div><span>Tiempo por cama</span><strong id="res-production-time">—</strong></div></div>
+<p class="quick-adjust-hint">Camas físicas redondeadas hacia arriba. Los costos se prorratean por unidad.</p><div id="result-notices" class="result-notices" aria-live="polite"></div></div>
+
 
                         <!-- Action Buttons -->
                         <div class="calculator-actions">
