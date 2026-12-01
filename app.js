@@ -1754,8 +1754,8 @@ function initBambuImport(){
     plateSelect.onchange=showPlate;
     $('bambu-cancel').onclick=()=>dialog.close();
     dialog.addEventListener('close',()=>{zip=null;plates=null;input.value='';});
-    input.onchange=async()=>{
-        const file=input.files[0];if(!file)return;
+    async function importFile(file){
+        if(!file || input.disabled || dialog.open)return;
         input.disabled=true;status.textContent='Leyendo archivo local…';
         try{
             if(!/\.3mf$/i.test(file.name)||file.size>150*1024*1024)throw Error('Seleccioná un 3MF de hasta 150 MB');
@@ -1766,7 +1766,26 @@ function initBambuImport(){
             showPlate();dialog.showModal();status.textContent='';
         }catch(e){status.textContent='No se pudo importar: '+e.message;input.value='';zip=null;}
         finally{input.disabled=false;}
-    };
+    }
+    input.onchange=()=>importFile(input.files[0]);
+    const overlay=$('bambu-drop-overlay');
+    let dragDepth=0;
+    const isFiles=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
+    const clearDrag=()=>{dragDepth=0;overlay.hidden=true;};
+    document.addEventListener('dragenter',e=>{if(!isFiles(e))return;e.preventDefault();dragDepth++;if(!dialog.open&&!input.disabled)overlay.hidden=false;});
+    document.addEventListener('dragover',e=>{if(!isFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect=dialog.open||input.disabled?'none':'copy';});
+    document.addEventListener('dragleave',e=>{if(!isFiles(e))return;if(--dragDepth<=0)clearDrag();});
+    window.addEventListener('blur',clearDrag);
+    document.addEventListener('drop',e=>{
+        if(!isFiles(e))return;e.preventDefault();clearDrag();
+        if(dialog.open||input.disabled)return;
+        const files=Array.from(e.dataTransfer.files);
+        if(files.length===1 && /\.3mf$/i.test(files[0].name)){
+            document.querySelector('[data-tab="tab-calculator"]').click();importFile(files[0]);
+        }else if(files.length===1 && /^image\/(png|jpeg|webp)$/.test(files[0].type) && e.target.closest('#quote-reference-image')){
+            const target=$('quote-reference-image');target.files=e.dataTransfer.files;target.dispatchEvent(new Event('change',{bubbles:true}));
+        }else{document.querySelector('[data-tab="tab-calculator"]').click();status.textContent='Arrastrá un solo archivo .gcode.3mf laminado.';}
+    });
     $('bambu-apply').onclick=async()=>{
         const p=plates?.[Number(plateSelect.value)], units=Number($('bambu-units').value);
         if(!p||!Number.isSafeInteger(units)||units<1||units>100000){$('bambu-warning').textContent='Ingresá una cantidad válida de unidades.';return;}
