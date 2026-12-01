@@ -1707,3 +1707,24 @@ html[data-theme="light"] .calc-section-accessories { --group-accent: #6d28d9; }
 
 /* Keep the help checkbox inside its pill, aligned with the label. */
 .checkbox-container.help-toggle-chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 12px;line-height:20px;flex-shrink:0;font-size:13px}.help-toggle-chip .checkmark{position:relative;left:auto;flex:0 0 18px;width:18px;height:18px;box-sizing:border-box}.help-toggle-chip .checkmark::after{left:5px;top:2px;width:5px;height:9px}.help-toggle-chip input:focus-visible~.checkmark{outline:2px solid var(--primary);outline-offset:3px}
+
+/* Responsive safeguards for calculator, catalogs, history and dialogs. */
+.grid-calculator{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
+.grid-calculator>*,.results-panel>*,.grid-2-col>*,.production-grid>*{min-width:0}
+.quick-adjust-card{container-type:inline-size}
+.quick-adjust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.quick-adjust-grid>.form-group{display:grid;grid-template-rows:minmax(2.8em,auto) auto auto;align-items:center;margin-bottom:0}
+.quick-adjust-grid label{margin:0;align-self:start}
+.quick-adjust-grid input[type=range]{width:100%;min-width:0}
+.quick-adjust-grid .range-value{align-self:end}
+@container (max-width:360px){.quick-adjust-grid{grid-template-columns:minmax(0,1fr)}.quick-adjust-grid>.form-group{grid-template-rows:auto auto auto;gap:6px}}
+.grid-profiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.content-header,.modal-footer,.history-item-main,.item-header{flex-wrap:wrap}
+.profile-card h3,.history-item-main,.price-formation span,.production-grid strong{overflow-wrap:anywhere}
+.modal-content{max-height:90dvh;overflow-y:auto}
+.calculator-actions .btn{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.total-value{font-size:clamp(26px,5vw,44px);overflow-wrap:anywhere}
+.price-formation>div{flex-wrap:wrap}.price-formation strong{margin-left:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:968px){.grid-calculator{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.calculator-actions{grid-template-columns:minmax(0,1fr)}.content-header{gap:12px}.modal-content{padding:20px!important}.modal-footer>*{flex:1 1 auto}.total-card{text-align:center}}
+@media(max-width:540px){.quick-adjust-grid{grid-template-columns:minmax(0,1fr)}.quick-adjust-grid>.form-group{grid-template-rows:auto auto auto;gap:6px}.grid-2-col{grid-template-columns:minmax(0,1fr)}.card.glass{padding:clamp(12px,4vw,20px)}.form-panel-header{flex-direction:row;align-items:center;flex-wrap:wrap}.item-meta{max-width:100%;flex-wrap:wrap}.production-grid{gap:10px}.profile-actions{right:12px;top:12px}}
