@@ -516,7 +516,8 @@ function calculateCosts() {
             totalPrice: 0,
             unitPrice: 0,
             profitPerUnit: 0,
-            bedsNeeded: 1,
+            bedsNeeded: Math.ceil(qtyVal / piecesBedVal),
+            qtyVal, piecesBedVal, printTimeInHours: hoursVal + minutesVal / 60,
             warnings: resultWarnings,
             productName
         });
@@ -625,6 +626,16 @@ function updateResultsDOM(data) {
     document.getElementById('res-unit-price').textContent = formatCurrency(data.unitPrice);
     document.getElementById('res-beds-needed').textContent = data.bedsNeeded;
     
+    // Presentation-only metrics; pricing formulas remain unchanged.
+    const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+    setText('res-project-caption',(data.productName||'Proyecto sin nombre')+' · '+(data.qtyVal||1)+' unidades');
+    setText('res-expected-cost',formatCurrency(data.subtotal+data.failCost+(data.accessoryFailCost||0)));
+    setText('res-final-breakdown',formatCurrency(data.totalPrice));
+    setText('res-production-qty',data.qtyVal||1);
+    setText('res-production-units',data.piecesBedVal||1);
+    const seconds=Math.round((data.printTimeInHours||0)*3600);
+    setText('res-production-time',Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s');
+
     // Breakdown items
     document.getElementById('res-cost-filament').textContent = formatCurrency(data.filamentCost);
     document.getElementById('res-cost-printer').textContent = formatCurrency(data.printerDeprCost);
