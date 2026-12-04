@@ -137,6 +137,8 @@ function normalizeSettings(settings) {
     const source = settings && typeof settings === 'object' ? settings : {};
 
     return {
+        rememberQuote: source.rememberQuote !== false,
+        lastQuote: normalizeLastQuote(source.lastQuote),
         electricityCost: Math.max(0, toNumber(source.electricityCost, DEFAULT_SETTINGS.electricityCost)),
         accessoryFailMargin: Math.min(100, Math.max(0, toNumber(source.accessoryFailMargin, DEFAULT_SETTINGS.accessoryFailMargin))),
         failMargin: Math.max(0, toNumber(source.failMargin, DEFAULT_SETTINGS.failMargin)),
@@ -277,6 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCalculatorMarginControls();
     updateSaveQuoteButton();
     
+    applyLastQuote();
     // Initial run of calculations
     calculateCosts();
 });
@@ -386,6 +389,7 @@ function initCalculatorForm() {
     // Reset button
     resetBtn.addEventListener('click', () => {
         form.reset();
+        applyLastQuote();
         restoredReferenceImage = null; updateReferencePreview();
         quoteAccessories=[]; renderAccessories();
         currentHistoryId = null;
@@ -734,6 +738,7 @@ function buildQuoteSnapshot() {
         updatedAt: now,
         draft: {
             productName: productNameInput,
+            heightMm: normalizeHeight(document.getElementById('calc-height').value),
             filamentId: lastCalculatedData.filament.id,
             printerId: lastCalculatedData.printer.id,
             weightVal: lastCalculatedData.weightVal,
@@ -780,6 +785,8 @@ async function saveCurrentQuote() {
 
     try { snapshot.referenceImage = await getReferenceImage(); } catch(err) { alert('No se pudo procesar la imagen.'); return; }
     const previous = state.history.slice();
+    const previousLast = state.settings.lastQuote;
+    if(state.settings.rememberQuote !== false) state.settings.lastQuote = normalizeLastQuote(snapshot.draft);
     const existingIndex = state.history.findIndex(item => item.id === snapshot.id);
     if (existingIndex !== -1) {
         state.history[existingIndex] = { ...state.history[existingIndex], ...snapshot };
@@ -789,7 +796,7 @@ async function saveCurrentQuote() {
 
     state.history.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt) || a.name.localeCompare(b.name));
 
-    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state)); } catch(err) { state.history = previous; alert('No hay espacio suficiente para guardar el proyecto. Exportá un respaldo o reducí la imagen.'); return; }
+    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state)); } catch(err) { state.history = previous; state.settings.lastQuote = previousLast; alert('No hay espacio suficiente para guardar el proyecto. Exportá un respaldo o reducí la imagen.'); return; }
     currentHistoryId = snapshot.id;
     updateSaveQuoteButton();
     renderHistoryList();
@@ -806,6 +813,7 @@ function loadQuoteIntoCalculator(quote) {
     const draft = quote.draft || {};
 
     document.getElementById('calc-product-name').value = draft.productName || '';
+    document.getElementById('calc-height').value = normalizeHeight(draft.heightMm) ?? '';
     document.getElementById('calc-filament').value = draft.filamentId || document.getElementById('calc-filament').value;
     document.getElementById('calc-printer').value = draft.printerId || document.getElementById('calc-printer').value;
     document.getElementById('calc-weight').value = draft.weightVal ?? 0;
@@ -872,7 +880,7 @@ function renderHistoryList() {
             <div class="history-item-main">
                 <div>
                     <h3>${escapeHtml(item.name)}</h3>
-                    <p>${formatDateTimeShort(item.updatedAt)}</p>
+                    <p>${formatDateTimeShort(item.updatedAt)}${normalizeHeight(item.draft?.heightMm) ? ' · Altura: '+normalizeHeight(item.draft.heightMm).toLocaleString('es-AR')+' mm' : ''}</p>
                 </div>
                 <div class="history-item-total">${formatCurrency(item.result.totalPrice || 0)}</div>
             </div>
@@ -1190,6 +1198,7 @@ function deletePrinter(id) {
 // ==========================================================================
 
 function populateSettingsForm() {
+    document.getElementById('set-remember-quote').checked = state.settings.rememberQuote !== false;
     document.getElementById('set-electricity').value = state.settings.electricityCost;
     document.getElementById('set-margin-fail').value = state.settings.failMargin;
     document.getElementById('set-accessory-fail').value = state.settings.accessoryFailMargin;
@@ -1235,6 +1244,7 @@ function initSettingsForm() {
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         
+        state.settings.rememberQuote = document.getElementById('set-remember-quote').checked;
         state.settings.electricityCost = parseFloat(document.getElementById('set-electricity').value) || 0;
         state.settings.failMargin = parseFloat(document.getElementById('set-margin-fail').value) || 0;
         state.settings.accessoryFailMargin = Math.min(100,Math.max(0,toNumber(document.getElementById('set-accessory-fail').value)));
@@ -1577,7 +1587,9 @@ async function exportToPDF() {
         font(11,true,accent);doc.text('DETALLES DEL PEDIDO',16,y);
         doc.setDrawColor('#d7deea');doc.line(16,y+4,194,y+4);
         font(10,false,muted);doc.text('Material',16,y+12);doc.text('Cantidad',143,y+12);
-        fit(d.filament.name,16,y+19,118,2,13,true);
+        const height=normalizeHeight(document.getElementById('calc-height').value);
+        fit(d.filament.name,16,y+19,height?76:118,2,13,true);
+        if(height){font(10,false,muted);doc.text('Altura',98,y+12);fit(height.toLocaleString('es-AR')+' mm',98,y+19,42,2,12,true);}
         fit(String(d.qtyVal)+' unidades',143,y+19,51,2,13,true);
         y+=34;
         const accessories=(d.accessories||[]).filter(a=>Number(a.count)>0);
@@ -1762,6 +1774,7 @@ function initBambuImport(){
     function showPlate(){
         const p=plates[Number(plateSelect.value)];
         $('bambu-summary').textContent=( {N2S:'Bambu Lab A1',N9:'Bambu Lab A2L'}[p.model]||p.model||'Impresora desconocida')+' · '+p.weight+' g · '+Math.floor(p.seconds/3600)+' h '+Math.floor(p.seconds%3600/60)+' min '+p.seconds%60+' s · '+p.objects.length+' objetos · '+[...new Set(p.filaments)].join(', ');
+        if(p.heightMm) $('bambu-summary').textContent+=' · Altura máxima: '+p.heightMm.toLocaleString('es-AR')+' mm';
         $('bambu-units').value=p.objects.length;
         $('bambu-warning').textContent=p.objects.length>1?'Confirmá las unidades comerciales por cama: los objetos pueden ser distintos o partes de un conjunto.':'';
         imageSelect.replaceChildren(new Option('Sin imagen',''));
@@ -1779,6 +1792,7 @@ function initBambuImport(){
             if(!/\.3mf$/i.test(file.name)||file.size>150*1024*1024)throw Error('Seleccioná un 3MF de hasta 150 MB');
             zip=openBambuZip(await file.arrayBuffer());
             plates=parseBambuSlice(new TextDecoder().decode(await zip.read('Metadata/slice_info.config',2*1024*1024)),zip.names);
+            for(const p of plates){try{p.heightMm=extractBambuHeight(new TextDecoder().decode(await zip.read('Metadata/plate_'+p.index+'.gcode',64*1024*1024)));}catch{p.heightMm=null;}}
             name=file.name.replace(/(?:\.gcode)?\.3mf$/i,'');
             plateSelect.replaceChildren(...plates.map((p,i)=>new Option('Cama '+p.index,i)));
             showPlate();dialog.showModal();status.textContent='';
@@ -1823,6 +1837,7 @@ function initBambuImport(){
             if(!confirm('Se iniciará una cotización nueva con los datos importados. ¿Continuar?'))return;
             $('btn-reset-calc').click();
             $('calc-product-name').value=name;
+            $('calc-height').value=p.heightMm??'';
             $('calc-time-mode').value=units===1?'piece':'bed';
             $('calc-pieces-bed').value=units;
             $('calc-weight').value=Math.round(p.weight*100)/100;
@@ -1863,3 +1878,8 @@ function initContextHelp(){
  document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);
  document.getElementById('calc-help-toggle').addEventListener('change',hide);
 }
+
+function normalizeHeight(value){const n=Number(value);return Number.isFinite(n)&&n>0&&n<=100000?Math.round(n*100)/100||null:null;}
+function extractBambuHeight(gcode){const m=gcode.match(/^\s*;\s*max_z\s*[:=]\s*(\d+(?:\.\d+)?)\s*(?:mm)?\s*$/mi);return normalizeHeight(m?.[1]);}
+function normalizeLastQuote(value){const d=value||{};return {filamentId:typeof d.filamentId==='string'?d.filamentId:'',printerId:typeof d.printerId==='string'?d.printerId:'',prepTimeVal:Math.max(0,toNumber(d.prepTimeVal)),postFixedVal:Math.max(0,toNumber(d.postFixedVal))};}
+function applyLastQuote(){if(state.settings.rememberQuote===false)return;const d=normalizeLastQuote(state.settings.lastQuote);const $=id=>document.getElementById(id);if(state.filaments.some(f=>f.id===d.filamentId))$('calc-filament').value=d.filamentId;if(state.printers.some(p=>p.id===d.printerId))$('calc-printer').value=d.printerId;$('calc-prep-time').value=d.prepTimeVal;$('calc-post-fixed').value=d.postFixedVal;}
