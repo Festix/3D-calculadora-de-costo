@@ -97,6 +97,7 @@
                                 <input type="text" id="calc-product-name" placeholder="Ej. Soporte para sensor">
                             </div>
                             <div class="form-group" data-help="Cantidad total de unidades a cotizar, independientemente de cuántas entren por cama."><label for="calc-qty">Cantidad total de piezas</label><input type="number" id="calc-qty" min="1" value="1" required></div></div>
+<div class="form-group" data-help="Altura comercial opcional en milímetros. Si se importa un 3MF, se sugiere la altura máxima de impresión; corregila si no coincide con el producto terminado."><label for="calc-height">Altura del producto (mm)</label><input type="number" id="calc-height" min="0" max="100000" step="any" placeholder="Opcional"></div>
 <!-- Filamento -->
                             <div class="form-group" data-help="Precio del filamento del catálogo utilizado para todo el material. En multicolor se usa un único precio de referencia.">
                                 <label for="calc-filament">Material / Filamento</label>
@@ -301,7 +302,7 @@
                 <div class="max-width-container">
                     <section class="card glass">
                         <h2>Ajustes Globales</h2>
-                        <form id="settings-form">
+                        <form id="settings-form"><div class="form-group"><label class="checkbox-container">Recordar últimos valores utilizados<input type="checkbox" id="set-remember-quote" checked><span class="checkmark"></span></label><span class="help-text">Recupera filamento, impresora, preparación y embalaje de la última cotización guardada. Diseño y otros gastos comienzan en cero.</span></div>
                             <div class="form-group">
                                 <label for="set-electricity">Costo de Energía Eléctrica (por kWh)</label>
                                 <div class="input-unit">
